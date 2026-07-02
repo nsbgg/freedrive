@@ -1,0 +1,20 @@
+{
+  "name": "FreeDrive",
+  "short_name": "FreeDrive",
+  "description": "Minimalistische Driving-PWA mit OSM-Karte, Fahrmodus-HUD und Spotify-Zugriff.",
+  "lang": "de-DE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

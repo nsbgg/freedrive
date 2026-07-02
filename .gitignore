@@ -1,0 +1,13 @@
+.env
+node_modules/
+dist/
+types/
+tmp-server*
+vitest.config.*
+*.key
+*.pem
+log/
+public/fonts/**/
+.vscode/
+.hintrc
+.agents/

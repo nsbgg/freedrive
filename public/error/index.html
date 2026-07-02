@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#171a24" />
+    <title>Fehler</title>
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/error/styles.css" />
+    <script id="error-page-data" type="application/json">
+      __ERROR_PAGE_DATA__
+    </script>
+    <script type="module" src="/dist/error/main.js"></script>
+  </head>
+  <body>
+    <div class="error-shell">
+      <div class="error-ambient error-ambient-a"></div>
+      <div class="error-ambient error-ambient-b"></div>
+      <button
+        id="themeToggleButton"
+        class="theme-toggle-button"
+        type="button"
+        aria-label="Zu dunklem Design wechseln">
+        <span id="themeToggleIcon" aria-hidden="true">◐</span>
+      </button>
+      <main class="error-card" aria-labelledby="errorHeadline">
+        <p id="errorEyebrow" class="error-eyebrow">HTTP Fehler</p>
+        <div class="error-code-row">
+          <span id="errorCode" class="error-code">500</span>
+          <div class="error-signal" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+        </div>
+        <h1 id="errorHeadline" class="error-headline">Interner Serverfehler</h1>
+        <p id="errorMessage" class="error-message">
+          Die Anfrage konnte nicht erfolgreich verarbeitet werden.
+        </p>
+        <p id="errorHint" class="error-hint">
+          Pruefe die URL oder versuche es spaeter erneut.
+        </p>
+        <dl class="error-meta">
+          <div class="error-meta-row">
+            <dt>Status</dt>
+            <dd id="errorMetaStatus">500</dd>
+          </div>
+          <div class="error-meta-row">
+            <dt>Pfad</dt>
+            <dd id="errorMetaPath">/</dd>
+          </div>
+        </dl>
+        <div class="error-actions">
+          <a class="error-button primary" href="/">Zur Startseite</a>
+          <button id="retryButton" class="error-button secondary" type="button">
+            Neu laden
+          </button>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

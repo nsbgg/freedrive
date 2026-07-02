@@ -1,0 +1,91 @@
+import { AppLanguage } from "./types.js";
+
+export const TRANSLATIONS = {
+  de: {
+    pageTitle: "FreeDrive",
+    pageDescription:
+      "Minimalistische Driving-PWA mit sichtbarer OSM-Karte, Speed-HUD und Spotify-Zugriff.",
+    mapLabel: "Karte",
+    speedHudLabel: "Geschwindigkeitsanzeige",
+    settingsButton: "Einstellungen",
+    spotifyButton: "Spotify öffnen",
+    viewButton: "Kartenmodus wählen",
+    settingsTitle: "Einstellungen",
+    settingsDescription:
+      "Passe Sprache, Erscheinungsbild und Netzwerkquellen an.",
+    languageLabel: "Sprache",
+    appearanceLabel: "Design",
+    appearanceHelp:
+      "Automatisch aktiviert dunkel nach Sonnenuntergang und deaktiviert es nach Sonnenaufgang.",
+    overpassLabel: "Overpass API Endpoint",
+    overpassHelp: "Wird für Tempolimit-Abfragen verwendet.",
+    overpassClientIdLabel: "Overpass Client ID",
+    overpassClientSecretLabel: "Overpass Client Secret",
+    overpassCredentialsHelp:
+      "Optional. Wird als CF Access Header für authentifizierte Overpass-Anfragen gesendet.",
+    speedWarningLabel: "Tempolimit-Warnung",
+    speedWarningEnabledLabel:
+      "Warnen, wenn über dem Tempolimit gefahren wird",
+    speedWarningOffsetLabel: "km/h über Tempolimit",
+    speedWarningHelp:
+      "Wenn aktiviert, startet die Warnung beim gewählten Wert zwischen 0 und 100 km/h.",
+    preferredViewLabel: "Standard-Kartenmodus",
+    optionLanguageDe: "Deutsch",
+    optionLanguageEn: "Englisch",
+    optionAppearanceLight: "Hell",
+    optionAppearanceDark: "Dunkel",
+    optionAppearanceDevice: "Gerätestandard",
+    optionAppearanceAutomatic: "Automatisch",
+    optionViewDetailed: "Detailliert",
+    optionViewFocus: "Fokus",
+    optionViewMinimalLight: "Minimal Light",
+    optionViewMinimalDark: "Minimal Dark",
+    optionViewDetailedCopy: "Mit Labels, Icons und allen Details",
+    optionViewFocusCopy: "Nur das Wichtigste fürs Autofahren",
+    optionViewMinimalLightCopy: "Minimale 3D Kartenansicht bei Tag",
+    optionViewMinimalDarkCopy: "Minimale 3D Kartenansicht bei Nacht",
+  },
+  en: {
+    pageTitle: "FreeDrive",
+    pageDescription:
+      "Minimal driving PWA with a visible OSM map, speed HUD, and Spotify access.",
+    mapLabel: "Map",
+    speedHudLabel: "Speed display",
+    settingsButton: "Settings",
+    spotifyButton: "Open Spotify",
+    viewButton: "Choose map mode",
+    settingsTitle: "Settings",
+    settingsDescription: "Adjust language, appearance, and network sources.",
+    languageLabel: "Language",
+    appearanceLabel: "Appearance",
+    appearanceHelp:
+      "Automatic enables dark mode after sunset and disables it after sunrise.",
+    overpassLabel: "Overpass API endpoint",
+    overpassHelp: "Used for speed limit lookups.",
+    overpassClientIdLabel: "Overpass client ID",
+    overpassClientSecretLabel: "Overpass client secret",
+    overpassCredentialsHelp:
+      "Optional. Sent as CF Access headers for authenticated Overpass requests.",
+    speedWarningLabel: "Speed warning",
+    speedWarningEnabledLabel:
+      "Warn when driving above the speed limit",
+    speedWarningOffsetLabel: "km/h above speed limit",
+    speedWarningHelp:
+      "If enabled, the warning starts at the selected offset between 0 and 100 km/h.",
+    preferredViewLabel: "Default map mode",
+    optionLanguageDe: "German",
+    optionLanguageEn: "English",
+    optionAppearanceLight: "Light",
+    optionAppearanceDark: "Dark",
+    optionAppearanceDevice: "Device default",
+    optionAppearanceAutomatic: "Automatic",
+    optionViewDetailed: "Detailed",
+    optionViewFocus: "Focus",
+    optionViewMinimalLight: "Minimal Light",
+    optionViewMinimalDark: "Minimal Dark",
+    optionViewDetailedCopy: "Labels, icons, and full map detail",
+    optionViewFocusCopy: "Only what matters while driving",
+    optionViewMinimalLightCopy: "Minimal 3D map for daytime",
+    optionViewMinimalDarkCopy: "Minimal 3D map for nighttime",
+  },
+} satisfies Record<AppLanguage, Record<string, string>>;

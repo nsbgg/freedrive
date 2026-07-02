@@ -1,0 +1,35 @@
+{
+  "name": "freedrive",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p frontend.tsconfig.json && tsc -p backend.tsconfig.json",
+    "bb": "tsc -p backend.tsconfig.json",
+    "bf": "tsc -p frontend.tsconfig.json",
+    "start": "npm run build && node dist/server",
+    "live": "concurrently \"npm run wb\" \"npm run wf\" \"node dist/server\"",
+    "test": "npm run build && node --test tests/**/*.test.mjs",
+    "wf": "npx tsc -p frontend.tsconfig.json --watch",
+    "wb": "npx tsc -p backend.tsconfig.json --watch"
+  },
+  "dependencies": {
+    "bcrypt": "6.0.0",
+    "body-parser": "2.3.0",
+    "cookie-parser": "1.4.7",
+    "express": "5.2.1",
+    "morgan": "1.11.0"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/body-parser": "^1.19.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^24.0.13",
+    "concurrently": "^8.2.0",
+    "http-server": "^14.1.1",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

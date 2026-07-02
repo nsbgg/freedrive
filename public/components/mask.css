@@ -1,0 +1,23 @@
+icon-mask {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 2rem;
+  aspect-ratio: 1;
+}
+
+icon-mask .mask {
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: var(--secondary);
+  -webkit-mask-size: cover;
+  mask-size: cover;
+}
+
+icon-mask .mask.primary {
+  background-color: var(--primary) !important;
+}
+
+icon-mask .mask.tertiary {
+  background-color: var(--tertiary) !important;
+}

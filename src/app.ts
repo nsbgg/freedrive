@@ -8,9 +8,6 @@ import { fileURLToPath } from "url";
 import * as helper from "./modules/helper.js";
 import * as error from "./modules/error.js";
 
-const { loadEnvFile } = await import("node:process");
-loadEnvFile(".env");
-
 export var app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -130,7 +127,7 @@ app.post("/api/overpass", async (req, res) => {
       upstreamResponse.headers.get("content-type") || "application/json";
 
     res.status(upstreamResponse.status);
-    res.type(contentType);
+    res.set("Content-Type", contentType);
     res.send(responseText);
   } catch (error) {
     helper.nodeLog(

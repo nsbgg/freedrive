@@ -2,8 +2,6 @@ import { readFileSync, writeFileSync } from "fs";
 import bcrypt from "bcrypt";
 import pather from "path";
 import { fileURLToPath } from "url";
-const { loadEnvFile } = await import("node:process");
-loadEnvFile(".env");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = pather.dirname(__filename);
@@ -54,7 +52,7 @@ const urlLogFilePath = pather.join(
   process.env.URL_LOG_FILE_PATH ? process.env.URL_LOG_FILE_PATH : "log/url.log",
 );
 
-const colorize = (output: string, color = `${colors.fg.gray}`) => {
+const colorize = (output: string, color = colors.fg.gray) => {
   return [color, output, "\x1b[0m"].join("");
 };
 

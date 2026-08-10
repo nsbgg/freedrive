@@ -94,9 +94,37 @@ select {
   filter: invert(1) hue-rotate(180deg) !important;
 }
 
-.maplibregl-ctrl-bottom-right,
+.map-attribution {
+  position: absolute;
+  left: 1rem;
+  bottom: 0;
+  z-index: 4;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  border-radius: 7px 7px 0 0;
+  box-shadow: 0 4px 14px rgba(17, 19, 26, 0.12);
+  color: var(--ink);
+  font: 10px/1.2 "Space Grotesk", system-ui, sans-serif;
+  pointer-events: auto;
+
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  border: 1px solid var(--panel-border);
+}
+
+body[data-appearance="dark"] .map-attribution {
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f2f5fb;
+}
+
+/* Keep MapLibre's native controls out of the custom map chrome. */
 .maplibregl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-right,
 .maplibregl-ctrl-top-right {
+  right: 12px;
   display: none;
 }
 
@@ -105,7 +133,7 @@ select {
   z-index: 3;
   left: 16px;
   right: 16px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(32px, env(safe-area-inset-bottom));
   display: flex;
   align-items: end;
   justify-content: space-between;
@@ -213,6 +241,7 @@ select {
   color: var(--text);
   transition: all 0.2s ease;
   z-index: 10;
+  pointer-events: auto;
 }
 
 .recenter-fab:hover {

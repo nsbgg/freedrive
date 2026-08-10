@@ -523,14 +523,6 @@ function setupMap(): void {
     attributionControl: false,
   });
 
-  map.addControl(
-    new maplibregl.AttributionControl({
-      compact: true,
-      customAttribution: "© OpenStreetMap contributors",
-    }),
-    "bottom-left",
-  );
-
   map.on("load", () => {
     if (state.renderedPosition) return;
     setPosition(START_POSITION, 16, 8);
@@ -825,8 +817,8 @@ function syncPulseRingSize(): void {
 }
 
 function setAttribution(text: string): void {
-  const ctrl = document.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
-  if (ctrl) ctrl.textContent = text;
+  const attribution = document.getElementById("map-attribution");
+  if (attribution) attribution.textContent = text;
 }
 
 function applyViewModeButtons(): void {

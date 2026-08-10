@@ -57,4 +57,6 @@ export interface AppState {
   currentAppearance: "light" | "dark";
   themeMediaQuery: MediaQueryList | null;
   themeRefreshTimerId: number | null;
+  userInteracting: boolean;
+  deviatedFromCenter: boolean;
 }

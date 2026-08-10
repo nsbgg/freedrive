@@ -147,6 +147,18 @@ Notes:
 - Regional extracts are a better starting point than a full planet import.
 - SSD-backed storage is strongly recommended.
 
+## ⏭️ Next steps
+
+- User accounts with persistent data storage
+- Opt-in driving history
+- Session summaries (distance, time, speed)
+- Group mode
+  - Shared drives: invite friends to join a driving session
+  - Live map: see participants’ locations, speeds, and approximate distance from you
+  - Live status: share your current status with friends, such as taking a break, refueling, enjoying some shenanigans, or warning others of danger
+- Full Spotify integration
+- Offline maps
+
 ## 📷 Picture
 
 <img src="./img/app.png">

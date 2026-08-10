@@ -60,6 +60,8 @@ const state: AppState = {
   currentAppearance: "light",
   themeMediaQuery: null,
   themeRefreshTimerId: null,
+  userInteracting: false,
+  deviatedFromCenter: false,
 };
 
 type TranslationKey = keyof (typeof TRANSLATIONS)["de"];
@@ -68,6 +70,7 @@ state.currentView = resolveEffectiveViewMode(state.settings.preferredView);
 const elements = {
   currentSpeed: document.querySelector<HTMLElement>("#currentSpeed"),
   speedLimitValue: document.querySelector<HTMLElement>("#speedLimitValue"),
+  recenterButton: document.querySelector<HTMLButtonElement>("#recenterButton"),
   viewMenuButton: document.querySelector<HTMLButtonElement>("#viewMenuButton"),
   viewMenuPanel: document.querySelector<HTMLElement>("#viewMenuPanel"),
   languageSelect:
@@ -179,6 +182,7 @@ async function init(): Promise<void> {
   registerServiceWorker();
   setupSpotifyButtons();
   setupMap();
+  setupRecenterButton();
   switchMapStyle();
   setupViewToggle();
   tryRealGeolocation();
@@ -554,6 +558,30 @@ function setupMap(): void {
     });
   });
 
+  // Track actual user interaction (mouse/touch events, not map events which can be triggered by code)
+  const mapContainer = document.getElementById("map");
+  if (mapContainer) {
+    const handleInteractionStart = () => {
+      state.userInteracting = true;
+      state.deviatedFromCenter = true;
+    };
+
+    const handleInteractionEnd = () => {
+      state.userInteracting = false;
+      updateRecenterButton();
+    };
+
+    mapContainer.addEventListener("mousedown", handleInteractionStart);
+    mapContainer.addEventListener("touchstart", handleInteractionStart);
+    mapContainer.addEventListener("mouseup", handleInteractionEnd);
+    mapContainer.addEventListener("touchend", handleInteractionEnd);
+    mapContainer.addEventListener("pointerup", handleInteractionEnd);
+    mapContainer.addEventListener("wheel", handleInteractionStart, { passive: true });
+    mapContainer.addEventListener("dragstart", handleInteractionStart);
+    mapContainer.addEventListener("drag", handleInteractionStart);
+    mapContainer.addEventListener("scroll", handleInteractionStart);
+  }
+
   state.map = map;
 }
 
@@ -593,6 +621,14 @@ function setupViewToggle(): void {
     if (elements.viewMenuPanel?.contains(event.target)) return;
     if (elements.viewMenuButton?.contains(event.target)) return;
     closeViewMenu();
+  });
+}
+
+function setupRecenterButton(): void {
+  elements.recenterButton?.addEventListener("click", () => {
+    state.deviatedFromCenter = false;
+    updateRecenterButton();
+    startPositionAnimation();
   });
 }
 
@@ -891,9 +927,20 @@ function setPosition(coords: LngLat, heading: number, speed: number): void {
   state.targetZoom = speed > 75 ? 15.7 : 17;
 
   if (!state.renderedPosition) {
+    // First time: set rendered to target and render immediately
     state.renderedPosition = [...coords];
     state.renderedHeading = state.targetHeading;
     state.renderedZoom = state.targetZoom;
+    //   state.deviatedFromCenter = false;
+    //   updateRecenterButton();
+    //   renderPositionFrame();
+    // } else if (state.map && !state.isSwitchingStyle) {
+    // GPS updated: sync rendered to target immediately, reset deviation flag
+    state.renderedPosition = [...coords];
+    state.renderedHeading = state.targetHeading;
+    state.renderedZoom = state.targetZoom;
+    state.deviatedFromCenter = false;
+    updateRecenterButton();
     renderPositionFrame();
   }
 
@@ -950,12 +997,25 @@ function startPositionAnimation(): void {
   state.animationFrameId = window.requestAnimationFrame(tick);
 }
 
+function updateRecenterButton(): void {
+  console.log("User interacting:", state.userInteracting);
+  console.log("User deviated from center:", state.deviatedFromCenter);
+  if (state.deviatedFromCenter) {
+    elements.recenterButton?.classList.remove("hidden");
+  } else {
+    elements.recenterButton?.classList.add("hidden");
+  }
+}
+
 function renderPositionFrame(): void {
   if (!state.map || state.isSwitchingStyle || !state.renderedPosition) return;
 
   state.marker?.setLngLat(state.renderedPosition);
   state.pulseMarker?.setLngLat(state.renderedPosition);
   syncMarkerTilt();
+
+  // Skip map repositioning when user is interacting or has deviated from center
+  if (state.userInteracting || state.deviatedFromCenter) return;
 
   state.map.jumpTo({
     center: state.renderedPosition,

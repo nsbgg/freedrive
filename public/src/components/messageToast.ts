@@ -34,6 +34,12 @@ class messageToast extends HTMLElement {
             </div>
         `;
 
+    const type = this.getAttribute("data-type");
+    if (type) {
+      this.toast = this.querySelector(".toast") as HTMLElement;
+      this.toast.classList.add(`toast-${type}`);
+    }
+
     let hideTimeout: number | null = null;
     const progressBar = this.querySelector("progress") as HTMLProgressElement;
 
@@ -93,18 +99,18 @@ class messageToast extends HTMLElement {
     if (name == "title") {
       this.toastTitle = newValue;
       const title = this.querySelector(".title") as HTMLParagraphElement;
-      title.innerHTML = newValue;
+      if (title) title.innerHTML = newValue;
     }
     if (name == "content") {
       this.toastContent = newValue;
       const content = this.querySelector(".content") as HTMLParagraphElement;
-      content.innerHTML = newValue;
+      if (content) content.innerHTML = newValue;
     }
     if (name == "time") {
       //   this.timer = parseInt(newValue);
       const progressBar = this.querySelector("progress") as HTMLProgressElement;
       //   progressBar.max = newValue;
-      progressBar.value = +newValue;
+      if (progressBar) progressBar.value = +newValue;
     }
   }
 }

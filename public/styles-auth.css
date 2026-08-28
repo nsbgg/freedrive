@@ -1,0 +1,635 @@
+/* Auth Modal Styles */
+
+.auth-modal {
+  border: none;
+  border-radius: 24px;
+  background: var(--glass);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  padding: 0;
+  max-width: 420px;
+  width: 90vw;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.auth-modal::backdrop {
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.auth-modal-content {
+  position: relative;
+  padding: 32px 24px;
+}
+
+.auth-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  font-size: 28px;
+  cursor: pointer;
+  color: var(--ink);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-modal-close:hover {
+  opacity: 1;
+}
+
+.auth-form h2 {
+  margin: 0 0 24px 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--glass);
+  color: var(--ink);
+  font-size: 1rem;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.form-group input::placeholder {
+  color: var(--muted);
+}
+
+/* Password Requirements */
+
+.password-requirements {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.password-requirements p {
+  margin: 0 0 8px 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.password-requirements ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.password-requirements li {
+  padding: 4px 0;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.password-requirements li.valid {
+  color: var(--success);
+}
+
+.password-requirements li.invalid {
+  color: var(--danger);
+}
+
+/* Submit Button */
+
+.auth-submit-btn {
+  width: 100%;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+  color: var(--bg);
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 8px;
+}
+
+.auth-submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.auth-submit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Divider */
+
+.auth-divider {
+  text-align: center;
+  margin: 20px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  position: relative;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 40%;
+  height: 1px;
+  background: var(--panel-border);
+}
+
+.auth-divider::before {
+  left: 0;
+}
+
+.auth-divider::after {
+  right: 0;
+}
+
+/* OAuth Buttons */
+
+.auth-oauth-buttons {
+  display: grid;
+  gap: 12px;
+}
+
+.auth-oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.auth-oauth-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--accent);
+}
+
+.auth-oauth-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Toggle Link */
+
+.auth-toggle {
+  text-align: center;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.auth-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.auth-link:hover {
+  color: var(--accent-strong);
+}
+
+/* Error Message */
+
+.auth-error {
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 8px;
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin-top: 16px;
+}
+
+.auth-success {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.5rem;
+  background: var(--glass);
+  color: var(--ink);
+}
+
+/* Account Panel Styles */
+
+.account-panel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 400px;
+  background: var(--glass);
+  color: var(--ink);
+  border-left: 1px solid var(--panel-border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  z-index: 999;
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.3s ease;
+}
+
+.account-panel:not(.hidden) {
+  transform: translateX(0);
+}
+
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-border);
+  position: sticky;
+  top: 0;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.account-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.account-close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--ink);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-close-btn:hover {
+  opacity: 1;
+}
+
+.account-content {
+  padding: 20px;
+}
+
+/* Profile Section */
+
+.account-profile {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 16px;
+  background: var(--surface-subtle);
+  border-radius: 12px;
+}
+
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  background-position: center;
+  background-size: cover;
+}
+
+.profile-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-avatar-button {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.profile-picture-remove {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.profile-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.profile-name {
+  margin: 0;
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.profile-email {
+  margin: 4px 0 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Settings Sync Section */
+
+.account-settings-sync {
+  margin-bottom: 24px;
+}
+
+.account-settings-sync h4 {
+  margin: 0 0 8px 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.account-settings-sync > p {
+  margin: 0 0 12px 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.synced-settings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.synced-settings li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 0.875rem;
+}
+
+.synced-settings li:last-child {
+  border-bottom: none;
+}
+
+.setting-label {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.setting-value {
+  color: var(--muted);
+}
+
+/* Connected Accounts Section */
+
+.account-connected-accounts {
+  margin-bottom: 24px;
+}
+
+.account-connected-accounts h4 {
+  margin: 0 0 12px 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.oauth-providers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.oauth-provider-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--glass);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-direction: column;
+  min-height: 60px;
+}
+
+.oauth-provider-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-subtle);
+}
+
+.oauth-provider-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.provider-status {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.oauth-provider-btn.connected {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+}
+
+.oauth-provider-btn.connected .provider-status::before {
+  content: "✓ Connected";
+  color: var(--success);
+}
+
+/* Account Actions */
+
+.account-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.account-logout-btn,
+.account-delete-btn,
+.account-login-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.account-logout-btn,
+.account-login-btn {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+  color: var(--bg);
+}
+
+.account-logout-btn:hover,
+.account-login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.account-delete-btn {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+}
+
+.account-delete-btn:hover {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.account-action-error {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.account-delete-dialog {
+  max-width: min(90vw, 30rem);
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  background: var(--glass);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.account-delete-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.account-delete-dialog-content {
+  padding: 24px;
+}
+
+.account-delete-dialog-content h2 {
+  margin: 0 0 8px;
+}
+
+.account-delete-dialog-content p {
+  margin: 0 0 20px;
+}
+
+.account-delete-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.account-dialog-cancel,
+.account-dialog-confirm {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.account-dialog-cancel {
+  background: var(--field-bg);
+  color: var(--ink);
+  border: 1px solid var(--panel-border);
+}
+
+.account-dialog-confirm {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* Unauthenticated View */
+
+.account-unauthenticated {
+  text-align: center;
+}
+
+.account-unauthenticated > p {
+  margin: 0 0 16px 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.account-info {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 640px) {
+  .account-panel {
+    max-width: 100%;
+  }
+
+  .auth-modal {
+    width: 100%;
+  }
+
+  .oauth-providers {
+    grid-template-columns: 1fr;
+  }
+}

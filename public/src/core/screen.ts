@@ -17,9 +17,9 @@ export async function enableAlwaysOn(): Promise<void> {
       wakeLock = null;
     });
 
-    console.log("Screen wake lock active");
+    // console.log("Screen wake lock active");
   } catch (error) {
-    console.error("Could not enable wake lock:", error);
+    console.warn("Could not enable wake lock:", error);
   }
 }
 

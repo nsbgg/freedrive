@@ -11,3 +11,5 @@ public/fonts/**/
 .vscode/
 .hintrc
 .agents/
+/data
+/.skills

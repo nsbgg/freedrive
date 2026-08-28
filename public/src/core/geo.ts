@@ -1,3 +1,7 @@
+import {
+  GERMAN_HIGHWAY_SPEED_FALLBACKS,
+  SPEED_FALLBACKS,
+} from "./constants.js";
 import { toDegrees, toRadians } from "./math.js";
 import type { LngLat, OverpassGeometryPoint, OverpassWay } from "./types";
 
@@ -9,6 +13,28 @@ export function parseSpeed(
   // if (lookup !== undefined) return lookup;
   const numeric = Number.parseInt(String(value), 10);
   return Number.isFinite(numeric) ? numeric : null;
+}
+
+export function parseSpeedFallback(
+  value: string | number | null | undefined,
+): number | null {
+  if (!value) return null;
+  const lookup = SPEED_FALLBACKS[String(value)];
+  // console.log(`Parsing speed value: ${value}, lookup: ${lookup}`);
+  if (lookup !== undefined) return lookup;
+  const numeric = Number.parseInt(String(value), 10);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+export function getGermanDefaultSpeedLimit(
+  highway: string | undefined,
+  maxspeedType?: string,
+): number | null {
+  if (maxspeedType) {
+    const typedLimit = parseSpeedFallback(maxspeedType);
+    if (typedLimit !== null) return typedLimit;
+  }
+  return highway ? (GERMAN_HIGHWAY_SPEED_FALLBACKS[highway] ?? null) : null;
 }
 
 export function calculateBearing(start: LngLat, end: LngLat): number {
@@ -81,9 +107,11 @@ export function findBestSpeedLimit(
 
   // check if all ways have the same speed limit
   const speedLimits = new Set(
-    ways.map((way) => parseSpeed(way.tags?.maxspeed)).filter((limit) => limit !== null),
+    ways
+      .map((way) => parseSpeed(way.tags?.maxspeed))
+      .filter((limit) => limit !== null),
   );
-  console.log("Speed limits found:", Array.from(speedLimits));
+  // console.log("Speed limits found:", Array.from(speedLimits));
   if (speedLimits.size === 1) {
     return Array.from(speedLimits)[0]!;
   }
@@ -93,7 +121,9 @@ export function findBestSpeedLimit(
     if (!Array.isArray(way.geometry) || way.geometry.length < 2) continue;
     if (!way.tags?.highway || !way.tags?.maxspeed) continue;
     const score = scoreWay(way.geometry, coords, heading);
-    console.log(`Way ${way.tags.highway} at ${way.geometry.map((point) => `(${point.lat}, ${point.lon})`).join(" -> ")} has score ${score} and speed limit ${way.tags.maxspeed}`);
+    // console.log(
+    //   `Way ${way.tags.highway} has score ${score} and speed limit ${way.tags.maxspeed}`,
+    // );
     if (!best || score > best.score) {
       best = {
         score,
@@ -109,3 +139,26 @@ export function findBestSpeedLimit(
 export function matchesAny(value: string, needles: string[]): boolean {
   return needles.some((needle) => value.includes(needle));
 }
+
+export const findBestSpeedEstimate = (
+  ways: OverpassWay[],
+  coords: LngLat,
+  heading: number,
+): number => {
+  let best: { score: number; speedLimit: number | null } | null = null;
+
+  for (const way of ways) {
+    if (!Array.isArray(way.geometry) || way.geometry.length < 2) continue;
+    // console.log(`Evaluating way with tags: ${JSON.stringify(way.tags)}`);
+    const score = scoreWay(way.geometry, coords, heading);
+    const speedLimit = getGermanDefaultSpeedLimit(
+      way.tags?.highway,
+      way.tags?.["maxspeed:type"],
+    );
+    if (!best || score > best.score) {
+      best = { score, speedLimit };
+    }
+  }
+
+  return best?.speedLimit ?? 0;
+};

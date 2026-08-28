@@ -56,6 +56,7 @@ declare namespace maplibre {
     ): this;
     getPitch(): number;
     getBearing(): number;
+    getCenter(): { lng: number; lat: number };
     getZoom(): number;
     jumpTo(options: {
       center: [number, number];

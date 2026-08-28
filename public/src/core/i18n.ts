@@ -27,6 +27,15 @@ export const TRANSLATIONS = {
     speedWarningEnabledLabel:
       "Warnen, wenn über dem Tempolimit gefahren wird",
     speedWarningOffsetLabel: "km/h über Tempolimit",
+    estimateSpeedLimitLabel: "Tempolimit schaetzen",
+    estimateSpeedLimitEnabledLabel:
+      "Fehlende Tempolimits anhand des Strassentyps schaetzen",
+    estimateSpeedLimitHelp:
+      "Verwendet deutsche Standardwerte, wenn OSM kein Tempolimit liefert.",
+    terrainEnabledLabel: "3D-Gelände",
+    terrainEnabledHelp: "Zeigt Höhenunterschiede und Hügel für jeden Kartenmodus an.",
+    buildingsEnabledLabel: "3D-Gebäude",
+    buildingsEnabledHelp: "Zeigt Gebäude als 3D-Extrusionen an.",
     speedWarningHelp:
       "Wenn aktiviert, startet die Warnung beim gewählten Wert zwischen 0 und 100 km/h.",
     preferredViewLabel: "Standard-Kartenmodus",
@@ -44,6 +53,41 @@ export const TRANSLATIONS = {
     optionViewFocusCopy: "Nur das Wichtigste fürs Autofahren",
     optionViewMinimalLightCopy: "Minimale 3D Kartenansicht bei Tag",
     optionViewMinimalDarkCopy: "Minimale 3D Kartenansicht bei Nacht",
+    authLogin: "Anmelden",
+    authLoginTitle: "Anmelden",
+    authRegisterTitle: "Konto erstellen",
+    authEmail: "E-Mail",
+    authPassword: "Passwort",
+    authDisplayName: "Anzeigename",
+    authCreateAccount: "Konto erstellen",
+    authLoading: "Wird geladen...",
+    authSignUpPrompt: "Noch kein Konto? Registrieren",
+    authLoginPrompt: "Bereits ein Konto? Anmelden",
+    authAccountCreated: "Konto erfolgreich erstellt. Du bist jetzt angemeldet.",
+    accountLogout: "Abmelden",
+    accountDelete: "Konto löschen",
+    accountSignIn: "Anmelden / Registrieren",
+    accountSettingsSync: "Einstellungen synchronisieren",
+    accountSettingsSyncDescription:
+      "Deine Einstellungen werden auf allen Geraeten synchronisiert.",
+    accountLanguage: "Sprache",
+    accountAppearance: "Design",
+    accountMapStyle: "Kartenmodus",
+    accountSpeedWarning: "Tempolimit-Warnung",
+    accountEstimateSpeedLimit: "Tempolimit schaetzen",
+    accountSpeedWarningOffset: "Warnschwelle",
+    accountOverpassEndpoint: "Overpass API Endpoint",
+    accountOverpassClientId: "Overpass Client ID",
+    accountOverpassClientSecret: "Overpass Client Secret",
+    accountConnectedAccounts: "Verknüpfte Konten",
+    accountConnected: "Verbunden",
+    accountChangeProfilePicture: "Profilbild ändern",
+    accountRemoveProfilePicture: "Profilbild entfernen",
+    accountDeleteTitle: "Konto löschen?",
+    accountDeleteMessage:
+      "Dein Konto und synchronisierte Einstellungen werden daürhaft gelöscht. Diese Aktion kann nicht rückgaengig gemacht werden.",
+    accountCancel: "Abbrechen",
+    accountDeleteConfirm: "Konto löschen",
   },
   en: {
     pageTitle: "FreeDrive",
@@ -70,6 +114,15 @@ export const TRANSLATIONS = {
     speedWarningEnabledLabel:
       "Warn when driving above the speed limit",
     speedWarningOffsetLabel: "km/h above speed limit",
+    estimateSpeedLimitLabel: "Estimate speed limit",
+    estimateSpeedLimitEnabledLabel:
+      "Estimate missing speed limits from the road type",
+    estimateSpeedLimitHelp:
+      "Uses German road-type defaults when OSM has no explicit speed limit.",
+    terrainEnabledLabel: "3D terrain",
+    terrainEnabledHelp: "Shows elevation differences and hills in every map mode.",
+    buildingsEnabledLabel: "3D buildings",
+    buildingsEnabledHelp: "Shows buildings as 3D extrusions.",
     speedWarningHelp:
       "If enabled, the warning starts at the selected offset between 0 and 100 km/h.",
     preferredViewLabel: "Default map mode",
@@ -87,5 +140,57 @@ export const TRANSLATIONS = {
     optionViewFocusCopy: "Only what matters while driving",
     optionViewMinimalLightCopy: "Minimal 3D map for daytime",
     optionViewMinimalDarkCopy: "Minimal 3D map for nighttime",
+    authLogin: "Login",
+    authLoginTitle: "Login",
+    authRegisterTitle: "Create Account",
+    authEmail: "Email",
+    authPassword: "Password",
+    authDisplayName: "Display Name",
+    authCreateAccount: "Create Account",
+    authLoading: "Loading...",
+    authSignUpPrompt: "Don't have an account? Sign up",
+    authLoginPrompt: "Already have an account? Login",
+    authAccountCreated: "Account created successfully. You are now logged in.",
+    accountLogout: "Logout",
+    accountDelete: "Delete Account",
+    accountSignIn: "Sign In / Register",
+    accountSettingsSync: "Settings Sync",
+    accountSettingsSyncDescription:
+      "Your preferences are synced across all devices",
+    accountLanguage: "Language",
+    accountAppearance: "Appearance",
+    accountMapStyle: "Map Style",
+    accountSpeedWarning: "Speed Warning",
+    accountEstimateSpeedLimit: "Speed-limit estimation",
+    accountSpeedWarningOffset: "Warning threshold",
+    accountOverpassEndpoint: "Overpass API endpoint",
+    accountOverpassClientId: "Overpass client ID",
+    accountOverpassClientSecret: "Overpass client secret",
+    accountConnectedAccounts: "Connected Accounts",
+    accountConnected: "Connected",
+    accountChangeProfilePicture: "Change profile picture",
+    accountRemoveProfilePicture: "Remove profile picture",
+    accountDeleteTitle: "Delete account?",
+    accountDeleteMessage:
+      "This permanently deletes your account and synced settings. This action cannot be undone.",
+    accountCancel: "Cancel",
+    accountDeleteConfirm: "Delete account",
   },
 } satisfies Record<AppLanguage, Record<string, string>>;
+
+export type TranslationKey = keyof (typeof TRANSLATIONS)["en"];
+
+export function getCurrentLanguage(): AppLanguage {
+  try {
+    const settings = JSON.parse(
+      window.localStorage.getItem("freedrive.settings") || "{}",
+    ) as { language?: AppLanguage };
+    return settings.language === "de" ? "de" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+export function t(key: TranslationKey): string {
+  return TRANSLATIONS[getCurrentLanguage()][key];
+}

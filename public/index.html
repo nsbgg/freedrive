@@ -19,6 +19,8 @@
     <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./dist/main.js"></script>
+
+    <link rel="stylesheet" href="./styles-auth.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -77,7 +79,7 @@
                 <g clip-path="url(#clip0_2263_11)">
                   <path
                     d="M51.4687 9.74374C51.0165 9.50299 50.5121 9.37708 49.9999 9.37708C49.4877 9.37708 48.9833 9.50299 48.5312 9.74374L1.65615 34.7437C1.15695 35.0105 0.739558 35.4078 0.448541 35.8932C0.157523 36.3786 0.00380859 36.934 0.00380859 37.5C0.00380859 38.066 0.157523 38.6213 0.448541 39.1068C0.739558 39.5922 1.15695 39.9895 1.65615 40.2562L19.9249 50L1.6499 59.7437C1.1507 60.0105 0.733308 60.4078 0.442291 60.8932C0.151273 61.3786 -0.00244141 61.934 -0.00244141 62.5C-0.00244141 63.066 0.151273 63.6213 0.442291 64.1068C0.733308 64.5922 1.1507 64.9895 1.6499 65.2562L48.5249 90.2562C48.977 90.497 49.4814 90.6229 49.9937 90.6229C50.5059 90.6229 51.0103 90.497 51.4624 90.2562L98.3374 65.2562C98.8366 64.9895 99.254 64.5922 99.545 64.1068C99.836 63.6213 99.9898 63.066 99.9898 62.5C99.9898 61.934 99.836 61.3786 99.545 60.8932C99.254 60.4078 98.8366 60.0105 98.3374 59.7437L80.0812 50L98.3437 40.2562C98.8429 39.9895 99.2603 39.5922 99.5513 39.1068C99.8423 38.6213 99.996 38.066 99.996 37.5C99.996 36.934 99.8423 36.3786 99.5513 35.8932C99.2603 35.4078 98.8429 35.0105 98.3437 34.7437L51.4687 9.74374ZM73.4374 53.5437L90.2374 62.5L49.9999 83.9562L9.7624 62.5L26.5624 53.5437L48.5312 65.2562C48.9833 65.497 49.4877 65.6229 49.9999 65.6229C50.5121 65.6229 51.0165 65.497 51.4687 65.2562L73.4374 53.5437ZM49.9999 58.9562L9.7624 37.5L49.9999 16.0437L90.2374 37.5L49.9999 58.9562Z"
-                    fill="black" />
+                    fill="currentColor" />
                 </g>
                 <defs>
                   <clipPath id="clip0_2263_11">
@@ -135,7 +137,7 @@
                 <span
                   class="view-option-copy"
                   data-i18n="optionViewMinimalDarkCopy"
-                  >Minimale 3D Kartenansicht bei Nacht</span
+                >Minimale 3D Kartenansicht bei Nacht</span
                 >
               </button>
             </div>
@@ -159,6 +161,25 @@
       </aside>
       <aside class="hud top">
         <div class="upper-right-controls">
+          <button
+            id="loginButton"
+            class="view-fab"
+            type="button"
+            aria-label="Anmelden"
+            title="Anmelden">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round">
+              <path d="M20 21a8 8 0 0 0-16 0" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span id="loginAvatar" class="login-avatar" aria-hidden="true"></span>
+          </button>
           <div class="view-menu">
             <button
               id="settingsButton"
@@ -172,7 +193,7 @@
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 -960 960 960"
-                fill="black">
+                fill="currentColor">
                 <path
                   d="m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z" />
               </svg>
@@ -268,6 +289,32 @@
             requests.
           </small>
         </label>
+        <div class="settings-field">
+          <span data-i18n="terrainEnabledLabel">3D terrain</span>
+          <label class="settings-toggle">
+            <input id="settingsTerrainEnabled" type="checkbox" />
+            <span data-i18n="terrainEnabledHelp">Shows elevation differences and hills in every map mode.</span>
+          </label>
+        </div>
+        <div class="settings-field">
+          <span data-i18n="buildingsEnabledLabel">3D buildings</span>
+          <label class="settings-toggle">
+            <input id="settingsBuildingsEnabled" type="checkbox" />
+            <span data-i18n="buildingsEnabledHelp">Shows buildings as 3D extrusions.</span>
+          </label>
+        </div>
+        <div class="settings-field">
+          <span data-i18n="estimateSpeedLimitLabel">Estimate speed limit</span>
+          <label class="settings-toggle">
+            <input id="settingsEstimateSpeedLimit" type="checkbox" />
+            <span data-i18n="estimateSpeedLimitEnabledLabel">
+              Estimate missing speed limits from the road type
+            </span>
+          </label>
+          <small data-i18n="estimateSpeedLimitHelp">
+            Uses German road-type defaults when OSM has no explicit speed limit.
+          </small>
+        </div>
         <div class="settings-field">
           <span data-i18n="speedWarningLabel">Speed warning</span>
           <label class="settings-toggle">

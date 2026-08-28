@@ -9,6 +9,7 @@ export interface OverpassWay {
   geometry?: OverpassGeometryPoint[];
   tags?: {
     maxspeed?: string;
+    "maxspeed:type"?: string;
     highway?: string;
   };
 }
@@ -30,6 +31,9 @@ export interface AppSettings {
   overpassAccessClientId: string;
   overpassAccessClientSecret: string;
   speedWarningEnabled: boolean;
+  estimateSpeedLimit: boolean;
+  terrainEnabled: boolean;
+  buildingsEnabled: boolean;
   speedWarningOffsetKmh: number;
   preferredView: ViewMode;
 }

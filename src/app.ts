@@ -4,9 +4,13 @@ import logger from "morgan";
 import cookieParser from "cookie-parser";
 import bodyParser from "body-parser";
 import { fileURLToPath } from "url";
+import crypto from "crypto";
+import helmet from "helmet";
 
 import * as helper from "./modules/helper.js";
 import * as error from "./modules/error.js";
+import { authRouter } from "./modules/authRoutes.js";
+import { recordSecurityEvent } from "./modules/securityMonitoring.js";
 
 export var app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -33,10 +37,50 @@ const overpassProxyUserAgent =
   "FreeDrive/1.0 (+https://freedrive.noahsbeller.de)";
 
 app.set("env", process.env.NODE_ENV || "production");
+app.use(
+  helmet({
+    // The map styles and external tile providers require controlled external
+    // resources; CSP is configured separately for the deployed frontend.
+    contentSecurityPolicy: false,
+  }),
+);
 app.use(logger("dev"));
-app.use(bodyParser.json());
+// Profile pictures are sent as base64 JSON and are limited to 1 MB of image
+// data, so allow room for the encoded payload and JSON overhead.
+app.use(bodyParser.json({ limit: "2mb" }));
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(cookieParser());
+const csrfCookieOptions = {
+  httpOnly: false,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+};
+const unsafeMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+// Double-submit cookie protection for every state-changing API request.
+// The token is intentionally readable by the same-origin frontend so it can
+// be copied into the X-CSRF-Token header; a cross-site form cannot read it.
+app.use((req, res, next) => {
+  const csrfCookie = req.cookies?.csrfToken as string | undefined;
+  const csrfToken = csrfCookie || crypto.randomBytes(32).toString("base64url");
+  if (!csrfCookie) res.cookie("csrfToken", csrfToken, csrfCookieOptions);
+
+  if (req.path.startsWith("/api/") && unsafeMethods.has(req.method)) {
+    const headerToken = req.get("X-CSRF-Token");
+    const expected = Buffer.from(csrfToken);
+    const provided = Buffer.from(headerToken || "");
+    const valid =
+      expected.length === provided.length &&
+      crypto.timingSafeEqual(expected, provided);
+    if (!valid) {
+      recordSecurityEvent("security.csrf.denied", req, { status: 403 });
+      res.status(403).json({ error: "Invalid CSRF token" });
+      return;
+    }
+  }
+  next();
+});
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   const isAllowedOrigin =
@@ -52,7 +96,7 @@ app.use((req, res, next) => {
     );
     res.header(
       "Access-Control-Allow-Headers",
-      "Content-Type, Authorization, CF-Access-Client-Id, CF-Access-Client-Secret",
+      "Content-Type, Authorization, X-CSRF-Token, CF-Access-Client-Id, CF-Access-Client-Secret",
     );
   }
 
@@ -75,6 +119,8 @@ app.get("/", async (req, res) => {
 });
 
 // MARK: API
+app.use("/api/auth", authRouter);
+
 app.post("/api/overpass", async (req, res) => {
   const endpoint =
     typeof req.body?.endpoint === "string" ? req.body.endpoint.trim() : "";

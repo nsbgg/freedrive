@@ -1,4 +1,8 @@
-﻿import {
+﻿import { authModal } from "./components/authModal.js";
+import { accountPanel } from "./components/accountPanel.js";
+import { authManager } from "./components/auth.js";
+
+import {
   APPEARANCE_MODES,
   DEFAULT_LOCATION_ACCURACY_METERS,
   DEFAULT_SETTINGS,
@@ -13,10 +17,16 @@
   SETTINGS_STORAGE_KEY,
   SPEED_LIMIT_FETCH_RATE_MS,
   START_POSITION,
+  START_HEADING,
   USER_MARKER_BOTTOM_OFFSET_SVH,
   VIEW_MODES,
 } from "./core/constants.js";
-import { findBestSpeedLimit, matchesAny } from "./core/geo.js";
+import {
+  findBestSpeedEstimate,
+  findBestSpeedLimit,
+  matchesAny,
+  parseSpeed,
+} from "./core/geo.js";
 import { TRANSLATIONS } from "./core/i18n.js";
 import {
   clamp,
@@ -90,6 +100,15 @@ const elements = {
   speedWarningEnabledInput: document.querySelector<HTMLInputElement>(
     "#settingsSpeedWarningEnabled",
   ),
+  estimateSpeedLimitInput: document.querySelector<HTMLInputElement>(
+    "#settingsEstimateSpeedLimit",
+  ),
+  terrainEnabledInput: document.querySelector<HTMLInputElement>(
+    "#settingsTerrainEnabled",
+  ),
+  buildingsEnabledInput: document.querySelector<HTMLInputElement>(
+    "#settingsBuildingsEnabled",
+  ),
   speedWarningOffsetInput: document.querySelector<HTMLInputElement>(
     "#settingsSpeedWarningOffset",
   ),
@@ -103,6 +122,12 @@ const elements = {
     'meta[name="theme-color"]',
   ),
 };
+
+// Terrain DEMs and building extrusions are not useful at world scale and can
+// force WebGL to process a very large amount of geometry. Keep the map in a
+// lightweight 2D mode while zoomed out, then restore the user's 3D settings
+// when returning to a local view.
+const LOW_ZOOM_3D_THRESHOLD = 6;
 
 function isLanguage(value: unknown): value is AppLanguage {
   return value === "de" || value === "en";
@@ -128,6 +153,7 @@ function loadSettings(): AppSettings {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const legacyTopography = (parsed.preferredView as string) === "topography_3d";
     return {
       language: isLanguage(parsed.language)
         ? parsed.language
@@ -152,6 +178,18 @@ function loadSettings(): AppSettings {
         typeof parsed.speedWarningEnabled === "boolean"
           ? parsed.speedWarningEnabled
           : DEFAULT_SETTINGS.speedWarningEnabled,
+      estimateSpeedLimit:
+        typeof parsed.estimateSpeedLimit === "boolean"
+          ? parsed.estimateSpeedLimit
+          : DEFAULT_SETTINGS.estimateSpeedLimit,
+      terrainEnabled:
+        typeof parsed.terrainEnabled === "boolean"
+          ? parsed.terrainEnabled
+          : legacyTopography || DEFAULT_SETTINGS.terrainEnabled,
+      buildingsEnabled:
+        typeof parsed.buildingsEnabled === "boolean"
+          ? parsed.buildingsEnabled
+          : DEFAULT_SETTINGS.buildingsEnabled,
       speedWarningOffsetKmh: clampSpeedWarningOffset(
         parsed.speedWarningOffsetKmh,
       ),
@@ -169,11 +207,17 @@ function saveSettings(): void {
     SETTINGS_STORAGE_KEY,
     JSON.stringify(state.settings),
   );
+  void authManager.syncSettingsToAccount(state.settings);
 }
 
 init();
 
 async function init(): Promise<void> {
+  authManager.handleOAuthRedirect();
+  const accountSettings = await authManager.restoreFromCookie();
+  if (accountSettings) {
+    applyAccountSettings(accountSettings);
+  }
   applySettingsToControls();
   applyTranslations();
   setupAppearanceHandling();
@@ -181,14 +225,106 @@ async function init(): Promise<void> {
   attachManifestWhenSupported();
   registerServiceWorker();
   setupSpotifyButtons();
+  setupAuthenticationControls();
   setupMap();
   setupRecenterButton();
   switchMapStyle();
   setupViewToggle();
-  tryRealGeolocation();
   startSpeedStaleWatcher();
+  startSpeedLimitStaleWatcher();
   setupSettings();
+  tryRealGeolocation();
   await enableAlwaysOn();
+}
+
+/** Apply the server copy to the live device configuration after login. */
+function applyAccountSettings(settings: Record<string, any>): void {
+  if (isLanguage(settings.language)) state.settings.language = settings.language;
+  if (isAppearanceMode(settings.appearance)) {
+    state.settings.appearance = settings.appearance;
+  }
+  if (settings.preferredView === "topography_3d") {
+    state.settings.terrainEnabled = true;
+  } else if (isViewMode(settings.preferredView)) {
+    state.settings.preferredView = settings.preferredView;
+    state.currentView = resolveEffectiveViewMode(settings.preferredView);
+  }
+  if (typeof settings.overpassEndpoint === "string") {
+    state.settings.overpassEndpoint = settings.overpassEndpoint.trim();
+  }
+  if (typeof settings.overpassAccessClientId === "string") {
+    state.settings.overpassAccessClientId = settings.overpassAccessClientId.trim();
+  }
+  if (typeof settings.overpassAccessClientSecret === "string") {
+    state.settings.overpassAccessClientSecret = settings.overpassAccessClientSecret.trim();
+  }
+  if (typeof settings.speedWarningEnabled === "boolean") {
+    state.settings.speedWarningEnabled = settings.speedWarningEnabled;
+  }
+  if (typeof settings.estimateSpeedLimit === "boolean") {
+    state.settings.estimateSpeedLimit = settings.estimateSpeedLimit;
+  }
+  if (typeof settings.terrainEnabled === "boolean") {
+    state.settings.terrainEnabled = settings.terrainEnabled;
+  }
+  if (typeof settings.buildingsEnabled === "boolean") {
+    state.settings.buildingsEnabled = settings.buildingsEnabled;
+  }
+  if (typeof settings.speedWarningOffsetKmh === "number") {
+    state.settings.speedWarningOffsetKmh = clampSpeedWarningOffset(
+      settings.speedWarningOffsetKmh,
+    );
+  }
+
+  window.localStorage.setItem(
+    SETTINGS_STORAGE_KEY,
+    JSON.stringify(state.settings),
+  );
+  applySettingsToControls();
+  applyTranslations();
+  applyAppearance();
+  if (state.map) void switchMapStyle();
+}
+
+function setupAuthenticationControls(): void {
+  const loginButton = document.querySelector<HTMLButtonElement>("#loginButton");
+  const loginAvatar = document.querySelector<HTMLElement>("#loginAvatar");
+
+  const updateLoginAvatar = (authState: ReturnType<typeof authManager.getState>): void => {
+    if (!loginButton || !loginAvatar) return;
+    const user = authState.isAuthenticated ? authState.user : undefined;
+    loginButton.classList.toggle("is-authenticated", Boolean(user));
+    if (!user) {
+      loginAvatar.textContent = "";
+      loginAvatar.style.backgroundImage = "";
+      return;
+    }
+
+    const name = user.displayName?.trim() || user.email.split("@")[0] || "?";
+    const parts = name.split(/\s+/).filter(Boolean);
+    const initials = (parts.length > 1
+      ? `${parts[0][0]}${parts[1][0]}`
+      : name.slice(0, 2)
+    ).toUpperCase();
+    let hash = 0;
+    for (const character of name) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+    const hue = Math.abs(hash) % 360;
+    loginAvatar.textContent = user.profilePicture ? "" : initials;
+    loginAvatar.style.backgroundImage = user.profilePicture
+      ? `url(${user.profilePicture})`
+      : `linear-gradient(135deg, hsl(${hue} 65% 45%), hsl(${(hue + 42) % 360} 65% 30%))`;
+  };
+
+  authManager.subscribe(updateLoginAvatar);
+  document
+    .querySelector<HTMLButtonElement>("#loginButton")
+    ?.addEventListener("click", () => {
+      if (authManager.getState().isAuthenticated) {
+        accountPanel.open();
+      } else {
+        authModal.open("login");
+      }
+    });
 }
 
 function attachManifestWhenSupported(): void {
@@ -282,6 +418,37 @@ function setupSettings(): void {
     saveSettings();
     updateHud(state.smoothedSpeed, state.speedLimit);
   });
+
+  elements.estimateSpeedLimitInput?.addEventListener("change", () => {
+    const input = elements.estimateSpeedLimitInput;
+    if (!input) return;
+    state.settings.estimateSpeedLimit = input.checked;
+    saveSettings();
+
+    // Force an immediate recalculation using the current position and heading.
+    state.lastSpeedLimitFetch = 0;
+    void maybeFetchSpeedLimit(
+      state.targetPosition ?? state.renderedPosition ?? START_POSITION,
+      state.locationAccuracy,
+      state.targetHeading,
+    );
+  });
+
+  elements.terrainEnabledInput?.addEventListener("change", () => {
+    const input = elements.terrainEnabledInput;
+    if (!input) return;
+    state.settings.terrainEnabled = input.checked;
+    saveSettings();
+    void switchMapStyle();
+  });
+
+  elements.buildingsEnabledInput?.addEventListener("change", () => {
+    const input = elements.buildingsEnabledInput;
+    if (!input) return;
+    state.settings.buildingsEnabled = input.checked;
+    saveSettings();
+    void switchMapStyle();
+  });
 }
 
 function applySettingsToControls(): void {
@@ -305,6 +472,16 @@ function applySettingsToControls(): void {
   if (elements.speedWarningEnabledInput) {
     elements.speedWarningEnabledInput.checked =
       state.settings.speedWarningEnabled;
+  }
+  if (elements.estimateSpeedLimitInput) {
+    elements.estimateSpeedLimitInput.checked =
+      state.settings.estimateSpeedLimit;
+  }
+  if (elements.terrainEnabledInput) {
+    elements.terrainEnabledInput.checked = state.settings.terrainEnabled;
+  }
+  if (elements.buildingsEnabledInput) {
+    elements.buildingsEnabledInput.checked = state.settings.buildingsEnabled;
   }
   if (elements.speedWarningOffsetInput) {
     elements.speedWarningOffsetInput.value = String(
@@ -343,6 +520,8 @@ function applyTranslations(): void {
     if (!key) continue;
     node.setAttribute("aria-label", copy[key]);
   }
+
+  window.dispatchEvent(new Event("languagechange"));
 }
 
 function setupAppearanceHandling(): void {
@@ -525,7 +704,7 @@ function setupMap(): void {
 
   map.on("load", () => {
     if (state.renderedPosition) return;
-    setPosition(START_POSITION, 16, 8);
+    setPosition(START_POSITION, START_HEADING, 8);
     switchMapStyle();
   });
 
@@ -541,6 +720,10 @@ function setupMap(): void {
     syncMarkerTilt();
   });
 
+  (map as any).on("zoom", () => {
+    applyZoomPerformanceMode(map);
+  });
+
   map.on("styleimagemissing", (event: { id: string }) => {
     if (map.hasImage(event.id)) return;
     map.addImage(event.id, {
@@ -553,27 +736,42 @@ function setupMap(): void {
   // Track actual user interaction (mouse/touch events, not map events which can be triggered by code)
   const mapContainer = document.getElementById("map");
   if (mapContainer) {
+    const shouldTrackInteraction = () =>
+      elements.recenterButton?.classList.contains("hidden") ?? true;
+
     const handleInteractionStart = () => {
       state.userInteracting = true;
       state.deviatedFromCenter = true;
+      if (!shouldTrackInteraction()) return;
+      updateRecenterButton();
     };
 
     const handleInteractionEnd = () => {
       state.userInteracting = false;
+      if (!shouldTrackInteraction()) return;
       updateRecenterButton();
     };
 
     mapContainer.addEventListener("mousedown", handleInteractionStart);
+    mapContainer.addEventListener("pointerdown", handleInteractionStart);
     mapContainer.addEventListener("touchstart", handleInteractionStart);
+    mapContainer.addEventListener("touchmove", handleInteractionStart, {
+      passive: true,
+    });
     mapContainer.addEventListener("mouseup", handleInteractionEnd);
+    mapContainer.addEventListener("pointercancel", handleInteractionEnd);
     mapContainer.addEventListener("touchend", handleInteractionEnd);
+    mapContainer.addEventListener("touchcancel", handleInteractionEnd);
     mapContainer.addEventListener("pointerup", handleInteractionEnd);
-    mapContainer.addEventListener("wheel", handleInteractionStart, { passive: true });
+    mapContainer.addEventListener("wheel", handleInteractionStart, {
+      passive: true,
+    });
     mapContainer.addEventListener("dragstart", handleInteractionStart);
     mapContainer.addEventListener("drag", handleInteractionStart);
     mapContainer.addEventListener("scroll", handleInteractionStart);
   }
 
+  maybeFetchSpeedLimit(MAP_CENTER, 15, START_HEADING);
   state.map = map;
 }
 
@@ -600,6 +798,8 @@ function setupViewToggle(): void {
           | "minimal_3d_dark";
         if (nextView !== state.currentView) {
           state.currentView = nextView;
+          state.settings.preferredView = nextView;
+          saveSettings();
           void switchMapStyle();
         } else {
           applyViewModeButtons();
@@ -617,11 +817,39 @@ function setupViewToggle(): void {
 }
 
 function setupRecenterButton(): void {
-  elements.recenterButton?.addEventListener("click", () => {
+  let retryTimer: number | null = null;
+
+  const recenter = (attempt = 0): void => {
     state.deviatedFromCenter = false;
+    state.userInteracting = false;
     updateRecenterButton();
     startPositionAnimation();
-  });
+
+    if (retryTimer !== null) window.clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => {
+      const target = state.targetPosition;
+      const center = state.map?.getCenter();
+      const cameraBearing = state.map?.getBearing();
+      const isCentered =
+        !state.deviatedFromCenter &&
+        elements.recenterButton?.classList.contains("hidden") &&
+        (!target ||
+          !center ||
+          cameraBearing === undefined ||
+          (Math.hypot(center.lng - target[0], center.lat - target[1]) <
+            0.0002 &&
+            Math.abs(shortestAngleDelta(cameraBearing, state.targetHeading)) <
+              2));
+
+      if (!isCentered) {
+        // Do not count an in-progress animation as a failed recenter.
+        const nextAttempt = state.animationFrameId ? attempt : attempt + 1;
+        if (nextAttempt <= 2) recenter(nextAttempt);
+      }
+    }, 10);
+  };
+
+  elements.recenterButton?.addEventListener("click", () => recenter());
 }
 
 function closeViewMenu(): void {
@@ -662,7 +890,88 @@ async function switchMapStyle(): Promise<void> {
   applyViewModeButtons();
   state.isSwitchingStyle = false;
   startPositionAnimation();
+  state.map.once("style.load", () => {
+    if (!state.settings.terrainEnabled) disableTerrain(state.map);
+    applyZoomPerformanceMode(state.map);
+  });
+  state.map.once("idle", () => {
+    if (!state.settings.terrainEnabled) disableTerrain(state.map);
+    applyZoomPerformanceMode(state.map);
+  });
+  state.map.__freedriveZoomPerformanceMode = undefined;
   state.map.setStyle(style);
+}
+
+function applyZoomPerformanceMode(map: any): void {
+  const lowZoom = map.getZoom() < LOW_ZOOM_3D_THRESHOLD;
+
+  if (map.__freedriveZoomPerformanceMode === lowZoom) return;
+  map.__freedriveZoomPerformanceMode = lowZoom;
+
+  if (lowZoom) {
+    // Do this before the browser has to render another low-zoom frame.
+    if (typeof map.setTerrain === "function" && map.getTerrain?.()) {
+      map.setTerrain(null);
+    }
+    for (const layer of map.getStyle()?.layers || []) {
+      if (layer.type === "fill-extrusion") {
+        map.setLayoutProperty(layer.id, "visibility", "none");
+      }
+    }
+    if (map.getPitch() !== 0) map.setPitch(0);
+    return;
+  }
+
+  if (state.settings.terrainEnabled) enableTerrain(map);
+  applyBuildingVisibility(map);
+}
+
+function enableTerrain(map: any): void {
+  if (!map.getSource("freedrive-terrain")) {
+    map.addSource("freedrive-terrain", {
+      type: "raster-dem",
+      url: "https://tiles.mapterhorn.com/tilejson.json",
+      tileSize: 256,
+    });
+  }
+  map.setTerrain({ source: "freedrive-terrain", exaggeration: 1.8 });
+  // Ground building extrusions at the terrain surface. Their source minimum
+  // height is relative to a flat datum and can make them float on slopes.
+  for (const layer of map.getStyle().layers || []) {
+    if (layer.type === "fill-extrusion") {
+      map.setLayoutProperty(layer.id, "visibility", "visible");
+      map.setPaintProperty(layer.id, "fill-extrusion-base", 0);
+    }
+  }
+  if (!map.getLayer("freedrive-terrain-hillshade")) {
+    map.addLayer({
+      id: "freedrive-terrain-hillshade",
+      type: "hillshade",
+      source: "freedrive-terrain",
+      paint: {
+        "hillshade-exaggeration": 0.65,
+        "hillshade-illumination-direction": 315,
+        "hillshade-illumination-altitude": 45,
+      },
+    });
+  }
+  map.easeTo({ pitch: Math.max(map.getPitch(), 75), duration: 500 });
+}
+
+function disableTerrain(map: any): void {
+  if (typeof map.setTerrain === "function") map.setTerrain(null);
+}
+
+function applyBuildingVisibility(map: any): void {
+  for (const layer of map.getStyle().layers || []) {
+    if (layer.type === "fill-extrusion") {
+      map.setLayoutProperty(
+        layer.id,
+        "visibility",
+        state.settings.buildingsEnabled ? "visible" : "none",
+      );
+    }
+  }
 }
 
 function applyCurrentStyleEnhancements(): void {
@@ -913,6 +1222,22 @@ function startSpeedStaleWatcher(): void {
   }, 250);
 }
 
+function startSpeedLimitStaleWatcher(): void {
+  window.setInterval(() => {
+    if (state.lastSpeedLimitFetch === 0) return;
+    const timeSinceLastFetch = Date.now() - state.lastSpeedLimitFetch;
+    const isStale = timeSinceLastFetch >= 60_000; // 1 minute
+    const speedWarningShell =
+      document.querySelector<HTMLElement>(".speed-limit-shell");
+
+    if (isStale) {
+      speedWarningShell?.classList.add("stale");
+    } else {
+      speedWarningShell?.classList.remove("stale");
+    }
+  }, 500);
+}
+
 function setPosition(coords: LngLat, heading: number, speed: number): void {
   state.targetPosition = coords;
   state.targetHeading = normalizeHeading(heading);
@@ -1032,7 +1357,7 @@ async function maybeFetchSpeedLimit(
   heading: number,
 ): Promise<void> {
   if (!window.location.protocol.startsWith("http")) return;
-  console.log("refreshing speed limit");
+  // console.log("refreshing speed limit");
   const now = Date.now();
   if (now - state.lastSpeedLimitFetch < SPEED_LIMIT_FETCH_RATE_MS) return;
   state.lastSpeedLimitFetch = now;
@@ -1050,6 +1375,7 @@ async function maybeFetchSpeedLimit(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...authManager.getCsrfHeader(),
       },
       body: JSON.stringify({
         endpoint: state.settings.overpassEndpoint,
@@ -1066,16 +1392,40 @@ async function maybeFetchSpeedLimit(
     }
     speedLimitShell?.classList.remove("error");
     const data = (await response.json()) as { elements?: OverpassWay[] };
-    console.log(data);
+    // console.log(data);
     const limit = findBestSpeedLimit(
       data.elements || [],
       coords,
       heading,
       state.speedLimit,
     );
-    console.log("Speed limit fetched:", limit);
-    if (limit) {
+    // console.log("Speed limit fetched:", limit);
+    if (limit && limit !== null) {
       state.speedLimit = limit;
+      speedLimitShell?.classList.remove("unknown", "stale");
+      updateHud(state.smoothedSpeed, state.speedLimit);
+    }
+    if (limit === null) {
+      state.speedLimit = 0;
+      // console.log("No speed limit found, setting to " + state.speedLimit);
+      // console.log("Speed limit fetched:", state.speedLimit);
+      //TODO: estimate speed limit based on road type and other factors, but gray out the speed limit value to indicate it's an estimate
+      if (!speedLimitShell?.classList.contains("unknown")) {
+        speedLimitShell?.classList.add("unknown");
+        // console.log("Speed limit is unknown, adding unknown class");
+      }
+
+      if (state.settings.estimateSpeedLimit) {
+        state.speedLimit = findBestSpeedEstimate(
+          data.elements || [],
+          coords,
+          heading,
+        );
+      }
+      if (state.speedLimit === 999) {
+        speedLimitShell?.classList.add("unlimited");
+      }
+
       updateHud(state.smoothedSpeed, state.speedLimit);
     }
   } catch {

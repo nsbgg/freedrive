@@ -1,12 +1,14 @@
 .toast {
+  --toast-color: #3b82f6;
+  opacity: 1;
   position: fixed;
   bottom: 1.5rem;
   left: 50%;
   transform: translateX(-50%);
-  background-color: var(--secondary);
+  background-color: var(--bg);
   padding: 10px 20px;
   border-radius: 5px;
-  outline: 2px solid var(--tertiary);
+  outline: 2px solid var(--toast-color);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   z-index: 1000;
   overflow: hidden;
@@ -30,8 +32,23 @@
   background-color: transparent;
 }
 .toast progress::-webkit-progress-value {
-  background-color: var(--primary);
+  background-color: var(--toast-color);
   border-radius: 0 5px 5px 0;
+}
+
+message-toast[data-type="error"] .toast,
+.toast.toast-error {
+  --toast-color: #ef4444;
+}
+
+message-toast[data-type="info"] .toast,
+.toast.toast-info {
+  --toast-color: #3b82f6;
+}
+
+message-toast[data-type="success"] .toast,
+.toast.toast-success {
+  --toast-color: #84cc16;
 }
 
 .toast-content {
@@ -43,12 +60,13 @@
 }
 
 .toast p {
-  color: var(--primary);
+  color: var(--ink);
   width: 100%;
   letter-spacing: 1px;
 }
 
 .toast p.title {
+  color: var(--ink);
   font-size: 1.2rem;
   text-align: center;
   position: relative;
@@ -61,7 +79,7 @@
   width: 100%;
   left: 0;
   bottom: -5px;
-  border-bottom: 2px solid var(--tertiary);
+  border-bottom: 2px solid var(--toast-color);
 }
 
 .toast p.message {

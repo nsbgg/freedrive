@@ -113,6 +113,58 @@ Environment variables:
 
 ## ☁️ Production
 
+### Local speed-limit database
+
+The app can serve locally imported OSM speed limits through `/api/speedlimits`.
+Download the Germany extract from [Geofabrik](https://download.geofabrik.de/europe/germany.html),
+then import the PBF directly with the Node.js importer:
+
+```bash
+npm run import:speedlimits -- germany-latest.osm.pbf
+```
+
+The importer stores only ways with a `maxspeed` value in the SQLite
+`data/freedrive.sqlite` database. Account secrets and settings are encrypted
+at the application layer. The frontend uses the local endpoint first
+and does not contact an external Overpass service when no custom endpoint is
+configured. If a user enters a custom Overpass endpoint in the settings, that
+endpoint is used instead of the local import. Refresh the extract periodically
+because OSM data changes over time.
+
+The map requests a speed limit immediately after the first real GPS position is
+available. It only requests another result after the position has moved at
+least 25 metres and the fetch interval has elapsed: 10 seconds for signed-out
+users and 1 second for signed-in users. The local endpoint is also used for
+the initial map position before the first GPS fix.
+
+For development, use the smaller Rheinland-Pfalz extract:
+
+Download: [rheinland-pfalz-latest.osm.pbf](https://download.geofabrik.de/europe/germany/rheinland-pfalz.html)
+
+```bash
+npm run import:speedlimits -- rheinland-pfalz-latest.osm.pbf
+```
+
+For production, use `germany-latest.osm.pbf` and import it into the same
+database. Do not import both datasets into the same database: the importer
+replaces the current speed-limit dataset atomically. GeoJSON remains supported
+for compatibility.
+
+To let the backend update the local dataset automatically, enable the daily
+background job in `.env`:
+
+```env
+SPEEDLIMIT_AUTO_UPDATE=true
+SPEEDLIMIT_UPDATE_INTERVAL_HOURS=24
+```
+
+Without `SPEEDLIMIT_PBF_URL`, development uses Rheinland-Pfalz and production
+uses Germany. Use a direct `.osm.pbf` URL when overriding it, for example
+`https://download.geofabrik.de/europe/germany-latest.osm.pbf`. The download is
+written to a temporary file and the existing
+database remains active if downloading or importing fails. The first update is
+started in the background after the server starts.
+
 Recommended setup:
 
 1. run FreeDrive privately on your server

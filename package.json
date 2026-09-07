@@ -7,16 +7,20 @@
     "build": "tsc -p frontend.tsconfig.json && tsc -p backend.tsconfig.json",
     "bb": "tsc -p backend.tsconfig.json",
     "bf": "tsc -p frontend.tsconfig.json",
-    "start": "npm run build && node dist/server",
+    "start": "npm run build && node dist/server.js",
     "live": "concurrently \"npm run wb\" \"npm run wf\" \"node dist/server\"",
     "test": "npm run build && node --test tests/**/*.test.mjs",
+    "import:speedlimits": "npm run build && node scripts/import-speedlimits.mjs",
     "wf": "npx tsc -p frontend.tsconfig.json --watch",
     "wb": "npx tsc -p backend.tsconfig.json --watch",
-    "watch": "node --watch dist/server"
+    "watch": "node --watch dist/server.js"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.1": true
   },
   "dependencies": {
     "bcrypt": "6.0.0",
-    "better-sqlite3-multiple-ciphers": "^13.0.3",
     "body-parser": "2.3.0",
     "cookie-parser": "1.4.7",
     "express": "5.2.1",
@@ -25,6 +29,7 @@
     "jose": "^6.2.10",
     "maplibre-gl": "^6.4.0",
     "morgan": "1.11.0",
+    "osm-pbf-parser-node": "^1.1.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {

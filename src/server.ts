@@ -1,10 +1,30 @@
 import http from "http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import * as helper from "./modules/helper.js";
+
+const projectRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const startupLogPath = path.join(projectRoot, "log", "startup.log");
+
+function writeStartupError(error: unknown): void {
+  try {
+    fs.mkdirSync(path.dirname(startupLogPath), { recursive: true });
+    fs.appendFileSync(
+      startupLogPath,
+      `[${new Date().toISOString()}] Node ${process.version} (${process.execPath})\n${String(error)}\n${error instanceof Error ? error.stack || "" : ""}\n`,
+      "utf8",
+    );
+  } catch {
+    // The process manager's stderr remains the fallback when the log directory
+    // is not writable.
+  }
+}
 
 (async () => {
   const { loadEnvFile } = await import('node:process');
   try {
-    loadEnvFile('.env');
+    loadEnvFile(path.join(projectRoot, ".env"));
   } catch {
     // .env is optional, use environment variables or defaults
   }
@@ -22,9 +42,11 @@ import * as helper from "./modules/helper.js";
     import("./modules/database.js"),
   ]);
   await initializeDatabase();
+  const { startSpeedLimitScheduler } = await import("./modules/speedLimitScheduler.js");
 
   const port = process.env.PORT || 2001;
   http.createServer(app).listen(port);
+  startSpeedLimitScheduler();
 
   // MARK: Log
   helper.nodeLog(
@@ -38,6 +60,7 @@ import * as helper from "./modules/helper.js";
     process.exit(); // exit process or else it keeps running and exiting is not possible
   });
 })().catch((err) => {
+  writeStartupError(err);
   console.error('Failed to start server:', err);
   process.exit(1);
 });

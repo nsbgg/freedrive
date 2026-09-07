@@ -43,14 +43,13 @@ export const colors = {
   },
 };
 
-const logFilePath = pather.join(
-  __root,
-  process.env.LOG_FILE_PATH ? process.env.LOG_FILE_PATH : "log/server.log",
-);
-const urlLogFilePath = pather.join(
-  __root,
-  process.env.URL_LOG_FILE_PATH ? process.env.URL_LOG_FILE_PATH : "log/url.log",
-);
+function projectFilePath(configuredPath: string | undefined, fallback: string): string {
+  const relativePath = (configuredPath || fallback).trim().replace(/^[/\\]+/, "");
+  return pather.join(__root, relativePath);
+}
+
+const logFilePath = projectFilePath(process.env.LOG_FILE_PATH, "log/server.log");
+const urlLogFilePath = projectFilePath(process.env.URL_LOG_FILE_PATH, "log/url.log");
 
 const colorize = (output: string, color = colors.fg.gray) => {
   return [color, output, "\x1b[0m"].join("");

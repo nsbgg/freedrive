@@ -4,6 +4,7 @@ import { authManager } from "./components/auth.js";
 
 import {
   APPEARANCE_MODES,
+  DEFAULT_OVERPASS_ENDPOINT,
   DEFAULT_LOCATION_ACCURACY_METERS,
   DEFAULT_SETTINGS,
   FOCUS_STYLE_URL,
@@ -56,6 +57,7 @@ const state: AppState = {
   animationFrameId: 0,
   isSwitchingStyle: false,
   lastSpeedLimitFetch: 0,
+  lastSpeedLimitFetchPosition: null,
   lastSpeedSampleAt: 0,
   renderedHeading: 0,
   renderedPosition: null,
@@ -214,10 +216,10 @@ init();
 
 async function init(): Promise<void> {
   authManager.handleOAuthRedirect();
-  const accountSettings = await authManager.restoreFromCookie();
-  if (accountSettings) {
-    applyAccountSettings(accountSettings);
-  }
+  // Do not block map/GPS startup on the profile request. The backend may be
+  // slow or temporarily unavailable; the account settings are applied once
+  // the request completes.
+  const accountSettingsPromise = authManager.restoreFromCookie();
   applySettingsToControls();
   applyTranslations();
   setupAppearanceHandling();
@@ -234,6 +236,15 @@ async function init(): Promise<void> {
   startSpeedLimitStaleWatcher();
   setupSettings();
   tryRealGeolocation();
+
+  const accountSettings = await accountSettingsPromise;
+  if (accountSettings) {
+    applyAccountSettings(accountSettings);
+    applySettingsToControls();
+    applyTranslations();
+    applyAppearance();
+    void switchMapStyle();
+  }
   await enableAlwaysOn();
 }
 
@@ -427,6 +438,7 @@ function setupSettings(): void {
 
     // Force an immediate recalculation using the current position and heading.
     state.lastSpeedLimitFetch = 0;
+    state.lastSpeedLimitFetchPosition = null;
     void maybeFetchSpeedLimit(
       state.targetPosition ?? state.renderedPosition ?? START_POSITION,
       state.locationAccuracy,
@@ -1141,9 +1153,19 @@ function applyViewModeButtons(): void {
     });
 }
 
-function truncateCoordinate(coord: number, decimals = 5): number {
-  const factor = 10 ** decimals;
-  return Math.trunc(coord * factor) / factor;
+function getSpeedLimitFetchRateMs(): number {
+  return authManager.getState().isAuthenticated ? 1000 : SPEED_LIMIT_FETCH_RATE_MS;
+}
+
+const SPEED_LIMIT_MIN_MOVEMENT_METERS = 25;
+
+function hasMovedEnoughForSpeedLimitFetch(coords: LngLat): boolean {
+  const previous = state.lastSpeedLimitFetchPosition;
+  if (!previous) return true;
+  const meanLat = ((previous[1] + coords[1]) / 2) * Math.PI / 180;
+  const metersLat = (coords[1] - previous[1]) * 111_320;
+  const metersLng = (coords[0] - previous[0]) * 111_320 * Math.cos(meanLat);
+  return Math.hypot(metersLat, metersLng) >= SPEED_LIMIT_MIN_MOVEMENT_METERS;
 }
 
 function tryRealGeolocation(): void {
@@ -1162,6 +1184,7 @@ function tryRealGeolocation(): void {
         position.coords.longitude,
         position.coords.latitude,
       ];
+      const isFirstGpsPosition = state.targetPosition === null;
       const headingValue = position.coords.heading;
       const heading =
         typeof headingValue === "number" && Number.isFinite(headingValue)
@@ -1173,31 +1196,27 @@ function tryRealGeolocation(): void {
 
       updateHud(displaySpeed, state.speedLimit);
       console.log(state.renderedPosition);
-      const roundedLng = truncateCoordinate(state.renderedPosition?.[0] ?? 0);
-      const roundedLat = truncateCoordinate(state.renderedPosition?.[1] ?? 0);
-
       setPosition(coords, heading, displaySpeed);
 
-      const coordLng = truncateCoordinate(coords[0]);
-      const coordLat = truncateCoordinate(coords[1]);
-      const now = Date.now();
-
-      if (
-        roundedLng !== coordLng ||
-        roundedLat !== coordLat ||
-        now - state.lastSpeedLimitFetch < SPEED_LIMIT_FETCH_RATE_MS * 10
-      ) {
-        const clampedAccuracy = clampAccuracy(accuracy);
-        void maybeFetchSpeedLimit(coords, clampedAccuracy, heading);
+      // The first real GPS fix must not be throttled by the initial lookup at
+      // the map's start position.
+      if (isFirstGpsPosition) {
+        state.lastSpeedLimitFetch = 0;
+        state.lastSpeedLimitFetchPosition = null;
       }
+      const clampedAccuracy = clampAccuracy(accuracy);
+      void maybeFetchSpeedLimit(coords, clampedAccuracy, heading);
     },
     () => {
       state.useDemo = true;
     },
     {
-      enableHighAccuracy: true,
-      maximumAge: 3000,
-      timeout: 10000,
+      // A fast first position is more useful than waiting for a high-
+      // accuracy GPS fix. Speed-limit lookups already use a minimum 100 m
+      // radius, and subsequent watch updates refine the position.
+      enableHighAccuracy: false,
+      maximumAge: 30000,
+      timeout: 5000,
     },
   );
 }
@@ -1359,12 +1378,33 @@ async function maybeFetchSpeedLimit(
   if (!window.location.protocol.startsWith("http")) return;
   // console.log("refreshing speed limit");
   const now = Date.now();
-  if (now - state.lastSpeedLimitFetch < SPEED_LIMIT_FETCH_RATE_MS) return;
+  if (!hasMovedEnoughForSpeedLimitFetch(coords)) return;
+  if (now - state.lastSpeedLimitFetch < getSpeedLimitFetchRateMs()) return;
   state.lastSpeedLimitFetch = now;
+  state.lastSpeedLimitFetchPosition = [...coords];
 
   const speedLimitShell =
     document.querySelector<HTMLElement>(".speed-limit-shell");
   try {
+    const customOverpassEndpoint =
+      state.settings.overpassEndpoint.trim() &&
+      state.settings.overpassEndpoint.trim() !== DEFAULT_OVERPASS_ENDPOINT;
+
+    // The local import is the default source. A user-provided endpoint is
+    // intentionally preferred so private/company Overpass instances remain
+    // usable even when the local database is populated.
+    if (!customOverpassEndpoint) {
+      const localResponse = await fetch(
+        `/api/speedlimits?lng=${encodeURIComponent(coords[0])}&lat=${encodeURIComponent(coords[1])}&radius=${encodeURIComponent(Math.max(accuracy, 100))}`,
+      );
+      if (localResponse.ok) {
+        const localData = (await localResponse.json()) as { elements?: OverpassWay[] };
+        applySpeedLimitData(localData, coords, heading, speedLimitShell);
+        return;
+      }
+      throw new Error(`Local speed-limit database request failed with status ${localResponse.status}`);
+    }
+
     const query = `
       [out:json][timeout:5];
       way(around:${accuracy},${coords[1]},${coords[0]})["highway"];
@@ -1392,7 +1432,19 @@ async function maybeFetchSpeedLimit(
     }
     speedLimitShell?.classList.remove("error");
     const data = (await response.json()) as { elements?: OverpassWay[] };
-    // console.log(data);
+    applySpeedLimitData(data, coords, heading, speedLimitShell);
+  } catch {
+    console.warn("Speed limit fetch failed");
+    speedLimitShell?.classList.add("error");
+  }
+}
+
+function applySpeedLimitData(
+  data: { elements?: OverpassWay[] },
+  coords: LngLat,
+  heading: number,
+  speedLimitShell: HTMLElement | null,
+): void {
     const limit = findBestSpeedLimit(
       data.elements || [],
       coords,
@@ -1428,10 +1480,6 @@ async function maybeFetchSpeedLimit(
 
       updateHud(state.smoothedSpeed, state.speedLimit);
     }
-  } catch {
-    console.warn("Speed limit fetch failed");
-    speedLimitShell?.classList.add("error");
-  }
 }
 
 function updateHud(speed: number, speedLimit: number): void {

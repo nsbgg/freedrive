@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "node:fs";
 import path from "path";
 import logger from "morgan";
 import cookieParser from "cookie-parser";
@@ -11,6 +12,7 @@ import * as helper from "./modules/helper.js";
 import * as error from "./modules/error.js";
 import { authRouter } from "./modules/authRoutes.js";
 import { recordSecurityEvent } from "./modules/securityMonitoring.js";
+import * as db from "./modules/database.js";
 
 export var app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -35,6 +37,10 @@ const allowedOriginPatterns = (
 const overpassProxyUserAgent =
   process.env.OVERPASS_PROXY_USER_AGENT ||
   "FreeDrive/1.0 (+https://freedrive.noahsbeller.de)";
+const configuredOverpassTimeoutMs = Number(process.env.OVERPASS_PROXY_TIMEOUT_MS || 120_000);
+const overpassProxyTimeoutMs = Number.isFinite(configuredOverpassTimeoutMs)
+  ? Math.max(10_000, configuredOverpassTimeoutMs)
+  : 120_000;
 
 app.set("env", process.env.NODE_ENV || "production");
 app.use(
@@ -111,15 +117,83 @@ app.use((req, res, next) => {
 
   next();
 });
-app.use(express.static(path.join(__root, "/public")));
+app.use(express.static(path.join(__root, "public")));
 
 // MARK: Routing
 app.get("/", async (req, res) => {
-  res.sendFile(__root + "/public/index.html");
+  res.sendFile(path.join(__root, "public", "index.html"));
 });
 
 // MARK: API
 app.use("/api/auth", authRouter);
+
+function diagnosticsAuthorized(req: express.Request): boolean {
+  const configuredToken = process.env.DIAGNOSTICS_TOKEN?.trim();
+  const providedToken = req.get("X-Diagnostics-Token") || "";
+  if (!configuredToken || !providedToken) return false;
+  const expected = Buffer.from(configuredToken);
+  const provided = Buffer.from(providedToken);
+  return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
+}
+
+app.get("/api/diagnostics", (req, res) => {
+  if (!diagnosticsAuthorized(req)) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const checkPath = (relativePath: string, required = true) => {
+    const absolutePath = path.join(__root, relativePath);
+    try {
+      fs.accessSync(absolutePath, fs.constants.R_OK);
+      return { required, exists: true, readable: true };
+    } catch {
+      return { required, exists: fs.existsSync(absolutePath), readable: false };
+    }
+  };
+
+  try {
+    const database = db.getDatabaseDiagnostics();
+    const checks = {
+      projectRoot: { path: __root, exists: fs.existsSync(__root) },
+      env: {
+        exists: fs.existsSync(path.join(__root, ".env")),
+        jwtConfigured: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32),
+        databaseKeyConfigured: Boolean(process.env.DB_ENCRYPTION_KEY && process.env.DB_ENCRYPTION_KEY.length >= 32),
+      },
+      files: {
+        public: checkPath("public"),
+        index: checkPath(path.join("public", "index.html")),
+        data: checkPath("data"),
+        database: checkPath(path.join("data", "freedrive.sqlite")),
+        distServer: checkPath(path.join("dist", "server.js")),
+      },
+      runtime: { node: process.version, platform: process.platform, cwd: process.cwd() },
+      database,
+    };
+    res.json({ ok: true, checks });
+  } catch (diagnosticError) {
+    res.status(503).json({
+      ok: false,
+      error: diagnosticError instanceof Error ? diagnosticError.message : "Diagnostic check failed",
+      checks: {
+        projectRoot: { path: __root, exists: fs.existsSync(__root) },
+        env: { exists: fs.existsSync(path.join(__root, ".env")) },
+      },
+    });
+  }
+});
+
+app.get("/api/speedlimits", (req, res) => {
+  const lng = Number(req.query.lng);
+  const lat = Number(req.query.lat);
+  const radius = Number(req.query.radius || 100);
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180 || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(radius) || radius < 1 || radius > 5000) {
+    res.status(400).json({ error: "Invalid speed limit coordinates or radius" });
+    return;
+  }
+  res.json({ elements: db.findSpeedLimits(lng, lat, radius) });
+});
 
 app.post("/api/overpass", async (req, res) => {
   const endpoint =
@@ -167,6 +241,7 @@ app.post("/api/overpass", async (req, res) => {
       method: "POST",
       headers,
       body: query,
+      signal: AbortSignal.timeout(overpassProxyTimeoutMs),
     });
     const responseText = await upstreamResponse.text();
     const contentType =
@@ -176,11 +251,16 @@ app.post("/api/overpass", async (req, res) => {
     res.set("Content-Type", contentType);
     res.send(responseText);
   } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
     helper.nodeLog(
-      `Overpass proxy failed: ${String(error)}\n`,
+      `Overpass proxy ${isTimeout ? "timed out" : "failed"}: ${String(error)}\n`,
       helper.colors.fg.red,
     );
-    res.status(502).json({ error: "Overpass proxy request failed" });
+    res.status(isTimeout ? 504 : 502).json({
+      error: isTimeout
+        ? "Overpass request timed out"
+        : "Overpass proxy request failed",
+    });
   }
 });
 
@@ -190,7 +270,7 @@ app.use(function (req, res, next) {
   helper.nodeLog(`404 Not Found: ${req.originalUrl}`, helper.colors.fg.yellow);
 
   // respond with html page
-  if (req.accepts("html")) {
+  if (!req.path.startsWith("/api/") && req.accepts("html")) {
     void error.sendErrorPage(req, res, 404);
     return;
   }
@@ -223,7 +303,7 @@ app.use(function (
     return;
   }
 
-  if (req.accepts("html")) {
+  if (!req.path.startsWith("/api/") && req.accepts("html")) {
     void error.sendErrorPage(
       req,
       res,

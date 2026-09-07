@@ -47,6 +47,7 @@ export interface AppState {
   animationFrameId: number;
   isSwitchingStyle: boolean;
   lastSpeedLimitFetch: number;
+  lastSpeedLimitFetchPosition: LngLat | null;
   lastSpeedSampleAt: number;
   renderedHeading: number;
   renderedPosition: LngLat | null;

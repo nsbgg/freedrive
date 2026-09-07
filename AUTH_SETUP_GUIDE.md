@@ -126,7 +126,7 @@ public/src/
 
 ```
 data/
-└── freedrive.sqlite         # Encrypted SQLite account database
+└── freedrive.sqlite         # SQLite database; sensitive fields are encrypted
 ```
 
 ## API Endpoints
@@ -392,7 +392,7 @@ tar -czf data-backup-$(date +%Y%m%d-%H%M%S).tar.gz data/
 - IP-based anomaly detection
 
 ### Phase 4: Persistence
-- Keep the encrypted SQLite database and its WAL/SHM files together when backing up
+- Keep the SQLite database and its WAL/SHM files together when backing up
 - Store `DB_ENCRYPTION_KEY` separately from backups
 - Query optimization
 - Backup automation

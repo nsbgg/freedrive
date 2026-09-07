@@ -13,3 +13,6 @@ public/fonts/**/
 .agents/
 /data
 /.skills
+*.osm.pbf
+*.zip
+/.plesk

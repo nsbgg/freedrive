@@ -28,7 +28,7 @@ The FreeDrive accounts system provides:
   - OAuth state validation and double-submit CSRF protection for state-changing API requests
   - Password strength validation (minimum 12 characters, mixed case, numbers, special characters)
   - Refresh token rotation for enhanced security
-  - Fully encrypted SQLite storage using SQLCipher-compatible encryption
+  - SQLite storage with AES-encrypted settings and token secrets
 
 ## Backend Architecture
 
@@ -356,7 +356,7 @@ const response = await fetch('/api/auth/settings', {
    - Device fingerprinting
 
 4. **Better Persistence**
-   - Store and back up the encrypted SQLite database
+   - Store and back up the SQLite database together with the environment key
    - Keep `DB_ENCRYPTION_KEY` separate from backups
    - Regular backups
 

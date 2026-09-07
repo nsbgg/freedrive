@@ -1,4 +1,4 @@
-const CACHE_NAME = "freedrive-shell-v3";
+const CACHE_NAME = "freedrive-shell-v4";
 const APP_SHELL = [
   "../",
   "../index.html",
@@ -15,8 +15,24 @@ const APP_SHELL = [
 
 const swSelf = self as unknown as ServiceWorkerGlobalScope;
 
+swSelf.addEventListener("install", () => {
+  void swSelf.skipWaiting();
+});
+
+swSelf.addEventListener("activate", (event: ExtendableEvent) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)),
+    )),
+  );
+  void swSelf.clients.claim();
+});
+
 swSelf.addEventListener("fetch", (event: FetchEvent) => {
   if (event.request.method !== "GET") return;
+  // Never cache authentication or other API responses. They depend on the
+  // current cookies and must always be validated by the backend.
+  if (new URL(event.request.url).pathname.startsWith("/api/")) return;
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

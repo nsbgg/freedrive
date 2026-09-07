@@ -1,4 +1,3 @@
-declare module "better-sqlite3-multiple-ciphers" {
-  const Database: any;
-  export default Database;
+declare module "osm-pbf-parser-node" {
+  export function createOSMStream(file: string, options?: any): AsyncGenerator<any, void, unknown>;
 }

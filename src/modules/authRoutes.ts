@@ -242,8 +242,8 @@ router.post(
   (req: Request & { user?: auth.AuthSession }, res: Response) => {
     const refreshToken = req.cookies?.refreshToken;
     if (refreshToken) db.revokeRefreshToken(refreshToken);
-    res.clearCookie("authToken");
-    res.clearCookie("refreshToken");
+    res.clearCookie("authToken", cookieOptions);
+    res.clearCookie("refreshToken", cookieOptions);
     recordSecurityEvent("auth.logout", req, { userId: req.user?.userId });
     res.json({ success: true });
   },

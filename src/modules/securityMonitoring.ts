@@ -4,10 +4,10 @@ import { fileURLToPath } from "url";
 import type { Request } from "express";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const logPath = path.resolve(
-  root,
-  process.env.SECURITY_LOG_FILE_PATH || "log/security.jsonl",
-);
+const configuredLogPath = (process.env.SECURITY_LOG_FILE_PATH || "log/security.jsonl")
+  .trim()
+  .replace(/^[/\\]+/, "");
+const logPath = path.join(root, configuredLogPath);
 
 export type SecurityEvent =
   | "auth.login.success"

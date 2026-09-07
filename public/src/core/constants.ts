@@ -9,7 +9,7 @@ export const START_POSITION: LngLat = [pos[1], pos[0]];
 export const SETTINGS_STORAGE_KEY = "freedrive.settings";
 export const DEFAULT_OVERPASS_ENDPOINT =
   "https://overpass-api.de/api/interpreter";
-export const SPEED_LIMIT_FETCH_RATE_MS = 1500;
+export const SPEED_LIMIT_FETCH_RATE_MS = 5000;
 export const USER_MARKER_BOTTOM_OFFSET_SVH = 77;
 export const NAVIGATION_PITCH = 69;
 export const DEFAULT_LOCATION_ACCURACY_METERS = 12;

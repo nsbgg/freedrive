@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import fs from "fs";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
-import Database from "better-sqlite3-multiple-ciphers";
+import { DatabaseSync } from "node:sqlite";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const dataDir = path.join(root, "data");
@@ -23,7 +23,7 @@ if (!encryptionKey || encryptionKey.length < 32) {
   throw new Error("DB_ENCRYPTION_KEY must be configured with at least 32 characters");
 }
 const secretKey = crypto.createHash("sha256").update(encryptionKey).digest();
-let database: any = null;
+let database: DatabaseSync | null = null;
 
 function encryptSecret(value: string): string {
   const iv = crypto.randomBytes(12);
@@ -40,9 +40,30 @@ function decryptSecret(value: string): string {
   return Buffer.concat([decipher.update(Buffer.from(encrypted, "base64url")), decipher.final()]).toString("utf8");
 }
 
+function tryDecryptSecret(value: string): string | null {
+  try {
+    return decryptSecret(value);
+  } catch {
+    return null;
+  }
+}
+
 function getDatabase(): any {
   if (!database) throw new Error("Database has not been initialized");
   return database;
+}
+
+function withTransaction<T>(callback: () => T): T {
+  const db = getDatabase();
+  db.exec("BEGIN");
+  try {
+    const result = callback();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch { /* preserve the original error */ }
+    throw error;
+  }
 }
 
 function readLegacy<T>(file: string): T | null {
@@ -54,21 +75,15 @@ function readLegacy<T>(file: string): T | null {
 
 export async function initializeDatabase(): Promise<void> {
   fs.mkdirSync(dataDir, { recursive: true });
-  const hasPlaintextDatabase = fs.existsSync(databasePath) &&
+  const existingDatabaseIsSqlite = fs.existsSync(databasePath) &&
     fs.readFileSync(databasePath).subarray(0, 16).toString() === "SQLite format 3\0";
-  if (hasPlaintextDatabase && !fs.existsSync(plaintextDatabaseBackupPath)) {
-    fs.renameSync(databasePath, plaintextDatabaseBackupPath);
+  if (fs.existsSync(databasePath) && !existingDatabaseIsSqlite) {
+    throw new Error("Existing database is SQLCipher-encrypted and must be exported before switching to node:sqlite");
   }
-  database = new Database(databasePath);
-  // Use SQLCipher-compatible full-file encryption. The key is derived from
-  // the environment secret and never written to the database.
-  database.pragma("cipher = 'sqlcipher'");
-  database.pragma("legacy = 4");
-  database.pragma(`key = \"x'${secretKey.toString("hex")}\'\"`);
-  database.pragma("cipher_integrity_check");
-  database.pragma("journal_mode = WAL");
-  database.pragma("foreign_keys = ON");
-  database.pragma("busy_timeout = 5000");
+  database = new DatabaseSync(databasePath);
+  /* SQLCipher is not available in node:sqlite. Sensitive values are encrypted
+     at the application layer before they are stored in SQLite. */
+  database.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   database.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, displayName TEXT NOT NULL,
@@ -93,19 +108,46 @@ export async function initializeDatabase(): Promise<void> {
       createdAt INTEGER NOT NULL, lastUsedAt INTEGER,
       FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS speed_limits (
+      id TEXT PRIMARY KEY,
+      highway TEXT,
+      maxspeed TEXT NOT NULL,
+      minLat REAL NOT NULL,
+      maxLat REAL NOT NULL,
+      minLng REAL NOT NULL,
+      maxLng REAL NOT NULL,
+      geometry TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS speed_limits_bbox_idx ON speed_limits(minLat, maxLat, minLng, maxLng);
     CREATE INDEX IF NOT EXISTS refresh_tokens_token_idx ON refresh_tokens(token);
     CREATE INDEX IF NOT EXISTS users_email_idx ON users(email);
   `);
-  if (hasPlaintextDatabase) migratePlaintextDatabase();
   migrateLegacyJsonIfNeeded();
+  migrateUnencryptedTokenValues();
   console.log("SQLite database initialized successfully");
+}
+
+function migrateUnencryptedTokenValues(): void {
+  const db = getDatabase();
+  for (const row of db.prepare("SELECT userId, provider, accessToken, refreshToken FROM oauth_tokens").all() as any[]) {
+    const accessToken = row.accessToken?.startsWith("enc:v1:") ? row.accessToken : encryptSecret(row.accessToken);
+    const refreshToken = row.refreshToken && !row.refreshToken.startsWith("enc:v1:") ? encryptSecret(row.refreshToken) : row.refreshToken;
+    if (accessToken !== row.accessToken || refreshToken !== row.refreshToken) {
+      db.prepare("UPDATE oauth_tokens SET accessToken = ?, refreshToken = ? WHERE userId = ? AND provider = ?").run(accessToken, refreshToken, row.userId, row.provider);
+    }
+  }
+  for (const row of db.prepare("SELECT id, token FROM refresh_tokens").all() as any[]) {
+    if (!row.token?.startsWith("enc:v1:")) {
+      db.prepare("UPDATE refresh_tokens SET token = ? WHERE id = ?").run(encryptSecret(row.token), row.id);
+    }
+  }
 }
 
 function migratePlaintextDatabase(): void {
   if (!fs.existsSync(plaintextDatabaseBackupPath)) return;
-  const source = new Database(plaintextDatabaseBackupPath, { readonly: true });
+  const source = new DatabaseSync(plaintextDatabaseBackupPath, { readOnly: true });
   const db = getDatabase();
-  const migrate = db.transaction(() => {
+  withTransaction(() => {
     for (const user of source.prepare("SELECT * FROM users").all() as any[]) {
       db.prepare("INSERT OR IGNORE INTO users (id,email,displayName,passwordHash,googleId,githubId,createdAt,updatedAt,emailVerified,profilePicture) VALUES (@id,@email,@displayName,@passwordHash,@googleId,@githubId,@createdAt,@updatedAt,@emailVerified,@profilePicture)").run(user);
     }
@@ -122,7 +164,6 @@ function migratePlaintextDatabase(): void {
       db.prepare("INSERT OR IGNORE INTO passkeys (id,userId,credentialId,credentialPublicKey,counter,createdAt,lastUsedAt) VALUES (?,?,?,?,?,?,?)").run(passkey.id, passkey.userId, passkey.credentialId, passkey.credentialPublicKey, passkey.counter, passkey.createdAt, passkey.lastUsedAt);
     }
   });
-  migrate();
   source.close();
   console.log("Migrated plaintext SQLite database to encrypted SQLite");
 }
@@ -136,7 +177,7 @@ function migrateLegacyJsonIfNeeded(): void {
   const tokens = readLegacy<Record<string, any>>(legacyFiles.tokens);
   const passkeys = readLegacy<Record<string, any[]>>(legacyFiles.passkeys);
   if (!users && !settings && !tokens && !passkeys) return;
-  const migrate = db.transaction(() => {
+  withTransaction(() => {
     for (const user of Object.values(users || {})) {
       db.prepare(`INSERT OR IGNORE INTO users (id,email,displayName,passwordHash,googleId,githubId,createdAt,updatedAt,emailVerified,profilePicture) VALUES (@id,@email,@displayName,@passwordHash,@googleId,@githubId,@createdAt,@updatedAt,@emailVerified,@profilePicture)`).run({ ...user, passwordHash: user.passwordHash || null, googleId: user.googleId || null, githubId: user.githubId || null, emailVerified: user.emailVerified ? 1 : 0, profilePicture: user.profilePicture || null });
     }
@@ -149,7 +190,6 @@ function migrateLegacyJsonIfNeeded(): void {
     }
     for (const entries of Object.values(passkeys || {})) for (const passkey of entries || []) db.prepare("INSERT OR IGNORE INTO passkeys (id,userId,credentialId,credentialPublicKey,counter,createdAt,lastUsedAt) VALUES (?,?,?,?,?,?,?)").run(passkey.id, passkey.userId, passkey.credentialId, passkey.credentialPublicKey, passkey.counter || 0, passkey.createdAt || Date.now(), passkey.lastUsedAt || null);
   });
-  migrate();
   console.log("Migrated legacy account JSON data to SQLite");
 }
 
@@ -157,10 +197,10 @@ export async function createUser(id: string, email: string, displayName: string,
   const passwordHash = password ? await bcrypt.hash(password, 12) : null;
   const now = Date.now();
   const db = getDatabase();
-  db.transaction(() => {
+  withTransaction(() => {
     db.prepare("INSERT INTO users (id,email,displayName,passwordHash,createdAt,updatedAt,emailVerified) VALUES (?,?,?,?,?,?,0)").run(id, email, displayName, passwordHash, now, now);
     db.prepare("INSERT INTO settings (userId,payload) VALUES (?,?)").run(id, encryptSecret(JSON.stringify({ userId: id, language: "en", appearance: "light", preferredView: "detailed", speedWarningEnabled: true, estimateSpeedLimit: true, terrainEnabled: false, buildingsEnabled: true, speedWarningOffsetKmh: 10, overpassEndpoint: "", overpassAccessClientId: "", overpassAccessClientSecret: "", createdAt: now, updatedAt: now })));
-  })();
+  });
   return { id, email, displayName };
 }
 
@@ -173,13 +213,53 @@ export function getUserByGoogleId(googleId: string): any { return publicUser(get
 export function getUserByGithubId(githubId: string): any { return publicUser(getDatabase().prepare("SELECT * FROM users WHERE githubId = ?").get(githubId)); }
 export function linkOAuthProvider(userId: string, provider: "google" | "github", providerId: string): void { const column = provider === "google" ? "googleId" : "githubId"; getDatabase().prepare(`UPDATE users SET ${column} = ?, updatedAt = ? WHERE id = ?`).run(providerId, Date.now(), userId); }
 export async function verifyPassword(userId: string, password: string): Promise<boolean> { const user = getDatabase().prepare("SELECT passwordHash FROM users WHERE id = ?").get(userId) as { passwordHash?: string } | undefined; return Boolean(user?.passwordHash && await bcrypt.compare(password, user.passwordHash)); }
-export function getUserSettings(userId: string): any { const row = getDatabase().prepare("SELECT payload FROM settings WHERE userId = ?").get(userId) as { payload: string } | undefined; return row ? JSON.parse(decryptSecret(row.payload)) : null; }
+function defaultUserSettings(userId: string): any { return { userId, language: "en", appearance: "light", preferredView: "detailed", speedWarningEnabled: true, estimateSpeedLimit: true, terrainEnabled: false, buildingsEnabled: true, speedWarningOffsetKmh: 10, overpassEndpoint: "", overpassAccessClientId: "", overpassAccessClientSecret: "" }; }
+export function getUserSettings(userId: string): any { const row = getDatabase().prepare("SELECT payload FROM settings WHERE userId = ?").get(userId) as { payload: string } | undefined; if (!row) return defaultUserSettings(userId); try { return JSON.parse(decryptSecret(row.payload)); } catch { return defaultUserSettings(userId); } }
 export function updateUserSettings(userId: string, settings: Record<string, any>): void { const current = getUserSettings(userId) || { userId, language: "en", appearance: "light", preferredView: "detailed" }; const allowed = ["language", "appearance", "preferredView", "speedWarningEnabled", "estimateSpeedLimit", "terrainEnabled", "buildingsEnabled", "speedWarningOffsetKmh", "overpassEndpoint", "overpassAccessClientId", "overpassAccessClientSecret"]; for (const key of allowed) if (key in settings) current[key] = settings[key]; current.updatedAt = Date.now(); getDatabase().prepare("INSERT OR REPLACE INTO settings (userId,payload) VALUES (?,?)").run(userId, encryptSecret(JSON.stringify(current))); }
 export function storeOAuthToken(userId: string, provider: string, accessToken: string, refreshToken?: string, expiresIn?: number): void { getDatabase().prepare("INSERT OR REPLACE INTO oauth_tokens (userId,provider,accessToken,refreshToken,expiresAt,createdAt) VALUES (?,?,?,?,?,?)").run(userId, provider, encryptSecret(accessToken), refreshToken ? encryptSecret(refreshToken) : null, expiresIn ? Date.now() + expiresIn * 1000 : null, Date.now()); }
 export function getOAuthToken(userId: string, provider: string): any { const row = getDatabase().prepare("SELECT * FROM oauth_tokens WHERE userId = ? AND provider = ?").get(userId, provider) as any; return row ? { accessToken: decryptSecret(row.accessToken), refreshToken: row.refreshToken ? decryptSecret(row.refreshToken) : undefined, expiresAt: row.expiresAt } : null; }
 export function storePasskey(id: string, userId: string, credentialId: string, credentialPublicKey: Buffer, counter: number): void { getDatabase().prepare("INSERT OR REPLACE INTO passkeys (id,userId,credentialId,credentialPublicKey,counter,createdAt,lastUsedAt) VALUES (?,?,?,?,?,?,?)").run(id, userId, credentialId, credentialPublicKey.toString("base64"), counter, Date.now(), null); }
 export function getUserPasskeys(userId: string): Array<{ id: string; credentialId: string; createdAt: number; lastUsedAt?: number }> { return getDatabase().prepare("SELECT id,credentialId,createdAt,lastUsedAt FROM passkeys WHERE userId = ?").all(userId) as any; }
 export function storeRefreshToken(userId: string, token: string, expirationDays = 30): void { getDatabase().prepare("INSERT INTO refresh_tokens (id,userId,token,expiresAt,createdAt) VALUES (?,?,?,?,?)").run(`${userId}-${Date.now()}-${crypto.randomUUID()}`, userId, encryptSecret(token), Date.now() + expirationDays * 86400000, Date.now()); }
-export function verifyRefreshToken(token: string): string | null { const rows = getDatabase().prepare("SELECT id,userId,token FROM refresh_tokens WHERE expiresAt > ?").all(Date.now()) as any[]; const row = rows.find((entry) => decryptSecret(entry.token) === token); if (!row) return null; getDatabase().prepare("DELETE FROM refresh_tokens WHERE id = ?").run(row.id); return row.userId; }
-export function revokeRefreshToken(token: string): boolean { const rows = getDatabase().prepare("SELECT id,token FROM refresh_tokens").all() as any[]; const row = rows.find((entry) => decryptSecret(entry.token) === token); return row ? Boolean(getDatabase().prepare("DELETE FROM refresh_tokens WHERE id = ?").run(row.id).changes) : false; }
+export function verifyRefreshToken(token: string): string | null { const rows = getDatabase().prepare("SELECT id,userId,token FROM refresh_tokens WHERE expiresAt > ?").all(Date.now()) as any[]; const row = rows.find((entry) => tryDecryptSecret(entry.token) === token); if (!row) return null; getDatabase().prepare("DELETE FROM refresh_tokens WHERE id = ?").run(row.id); return row.userId; }
+export function revokeRefreshToken(token: string): boolean { const rows = getDatabase().prepare("SELECT id,token FROM refresh_tokens").all() as any[]; const row = rows.find((entry) => tryDecryptSecret(entry.token) === token); return row ? Boolean(getDatabase().prepare("DELETE FROM refresh_tokens WHERE id = ?").run(row.id).changes) : false; }
 export function closeDatabase(): void { database?.close(); database = null; }
+
+export function getDatabaseDiagnostics(): { connected: boolean; users: number; speedLimits: number } {
+  const db = getDatabase();
+  const users = (db.prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number }).count;
+  const speedLimits = (db.prepare("SELECT COUNT(*) AS count FROM speed_limits").get() as { count: number }).count;
+  return { connected: true, users, speedLimits };
+}
+
+export interface SpeedLimitImportRecord {
+  id: string;
+  highway?: string;
+  maxspeed: string;
+  geometry: Array<{ lat: number; lon: number }>;
+}
+
+export function replaceSpeedLimits(records: Iterable<SpeedLimitImportRecord>): number {
+  const db = getDatabase();
+  const insert = db.prepare("INSERT OR REPLACE INTO speed_limits (id,highway,maxspeed,minLat,maxLat,minLng,maxLng,geometry) VALUES (?,?,?,?,?,?,?,?)");
+  const replace = withTransaction(() => {
+    db.prepare("DELETE FROM speed_limits").run();
+    let imported = 0;
+    for (const record of records) {
+      if (!record.geometry.length || !record.maxspeed) continue;
+      const lats = record.geometry.map((point) => point.lat);
+      const lngs = record.geometry.map((point) => point.lon);
+      insert.run(record.id, record.highway || null, record.maxspeed, Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs), JSON.stringify(record.geometry));
+      imported += 1;
+    }
+    return imported;
+  });
+  return replace;
+}
+
+export function findSpeedLimits(lng: number, lat: number, radiusMeters: number): Array<{ id: string; tags: { highway?: string; maxspeed: string }; geometry: Array<{ lat: number; lon: number }> }> {
+  const latDelta = radiusMeters / 111_320;
+  const lngDelta = radiusMeters / (111_320 * Math.max(Math.cos(lat * Math.PI / 180), 0.1));
+  const rows = getDatabase().prepare("SELECT id,highway,maxspeed,geometry FROM speed_limits WHERE minLat <= ? AND maxLat >= ? AND minLng <= ? AND maxLng >= ? LIMIT 200").all(lat + latDelta, lat - latDelta, lng + lngDelta, lng - lngDelta) as any[];
+  return rows.map((row) => ({ id: row.id, tags: { highway: row.highway || undefined, maxspeed: row.maxspeed }, geometry: JSON.parse(row.geometry) }));
+}

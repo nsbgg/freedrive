@@ -236,7 +236,9 @@ async function testSettingsSync() {
     appearance: "light",
     preferredView: "detailed",
     speedWarningEnabled: true,
-    createdAt: Date.now(),
+    // Keep the fixture timestamp strictly before the update timestamp even
+    // when both operations happen within the same millisecond.
+    createdAt: Date.now() - 1,
   });
 
   // Update single setting

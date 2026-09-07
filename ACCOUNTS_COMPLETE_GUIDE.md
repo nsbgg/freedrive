@@ -8,7 +8,7 @@ A **working accounts system** has been implemented for FreeDrive. It still requi
 - 🔑 **Multiple Auth Methods** - Email/password, Google OAuth, GitHub OAuth
 - 📱 **Settings Sync** - Language, appearance, map style, speed warnings sync across devices
 - 🛡️ **Enterprise Security** - Bcrypt hashing, JWT tokens, secure cookies, CSRF protection
-- 💾 **Persistent Storage** - Fully encrypted SQLite user database
+- 💾 **Persistent Storage** - SQLite user database with AES-encrypted sensitive fields
 - 🚀 **Deployment** - Suitable for local/self-hosted use; production deployment requires the security limitations below to be addressed
 
 ---
@@ -44,7 +44,7 @@ src/modules/
     - Refresh token management
     - Settings persistence
     - Passkey storage (future)
-    - Encrypted SQLite storage with legacy JSON migration
+    - SQLite storage with AES-encrypted sensitive fields and legacy JSON migration
 ```
 
 ### Frontend Implementation (3 files, ~830 lines)
@@ -217,7 +217,7 @@ tests/
 - [x] SQLite token storage
 - [x] SQLite passkey storage
 - [x] SQLite database format
-- [x] SQLCipher-compatible full-file encryption
+- [x] AES encryption for passwords, settings and OAuth/refresh tokens
 - [x] Legacy JSON migration
 
 ### ✅ API Endpoints

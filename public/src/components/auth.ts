@@ -21,8 +21,12 @@ export interface AuthState {
 async function getApiError(response: Response, fallback: string): Promise<string> {
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
-    const data = (await response.json()) as { error?: string };
-    return data.error || fallback;
+    try {
+      const data = (await response.json()) as { error?: string };
+      return data.error || fallback;
+    } catch {
+      return fallback;
+    }
   }
 
   const text = await response.text();
@@ -48,30 +52,9 @@ class AuthManager {
    * Restore session from storage
    */
   private restoreSession(): void {
-    try {
-      // Keep the auth state available after a page/tab restart. The server
-      // remains the source of truth for linked OAuth providers.
-      const stored =
-        window.localStorage.getItem("auth_session") ??
-        window.sessionStorage.getItem("auth_session");
-      if (stored) {
-        const data = JSON.parse(stored) as AuthState;
-        if (data.expiresAt && data.expiresAt > Date.now()) {
-          // Migrate old sessions without retaining browser-readable tokens.
-          this.state = {
-            isAuthenticated: true,
-            user: data.user,
-            expiresAt: data.expiresAt,
-          };
-          this.saveSession();
-          this.notify();
-        } else {
-          this.clearSession();
-        }
-      }
-    } catch (error) {
-      console.error("Failed to restore auth session:", error);
-    }
+    // Do not restore authentication from localStorage. The server-side
+    // httpOnly cookie is the only source of truth after a page reload.
+    // Keeping this method preserves the initialization flow for callers.
   }
 
   /**
@@ -187,8 +170,27 @@ class AuthManager {
     }
 
     this.state = { isAuthenticated: false };
-    this.clearSession();
+    await this.clearBrowserUserData();
     this.notify();
+  }
+
+  /** Remove all FreeDrive user data stored in this browser origin. */
+  private async clearBrowserUserData(): Promise<void> {
+    try {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    } catch (error) {
+      console.warn("Failed to clear browser storage:", error);
+    }
+
+    try {
+      if ("caches" in window) {
+        const cacheNames = await window.caches.keys();
+        await Promise.all(cacheNames.map((cacheName) => window.caches.delete(cacheName)));
+      }
+    } catch (error) {
+      console.warn("Failed to clear browser caches:", error);
+    }
   }
 
   /** Permanently delete the current account. */
@@ -204,8 +206,7 @@ class AuthManager {
     }
 
     this.state = { isAuthenticated: false };
-    this.clearSession();
-    window.localStorage.removeItem("account_settings");
+    await this.clearBrowserUserData();
     this.notify();
   }
 
